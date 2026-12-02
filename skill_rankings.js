@@ -51,6 +51,11 @@
     const now=Number(rates[index]),prior=index?Number(rates[index-1]):0;
     if(!Number.isFinite(now)||!Number.isFinite(prior))return null;
     let score=referenceHp*(now-prior);
+    if(skill.name==='命脈の環'){
+      const effect=skill.levels[index].effect||{}, previous=index?skill.levels[index-1].effect||{}:{};
+      score+=(Number(effect.与ダメージ倍率||0)-Number(previous.与ダメージ倍率||0))*45;
+      if(job==='僧侶')score+=(Number(effect.HP回復倍率||0)-Number(previous.HP回復倍率||0))*45;
+    }
     if(skill.name==='大真面目'&&physicalJobs.has(job)){
       const nowPhysical=Number(skill.levels[index].effect?.物理攻撃倍率||0);
       const beforePhysical=index?Number(skill.levels[index-1].effect?.物理攻撃倍率||0):0;
