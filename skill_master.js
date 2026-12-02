@@ -251,7 +251,7 @@ window.PAWAADO_DATA.skillRankings = {
       "resistance": false,
       "upper": null
     },
-    // 大幸運: 魔闘士実測。僧侶は会心HP回復倍率1%=18と仮定した未実測の暫定査定。
+    // 大幸運: 魔闘士実測。僧侶は査定未確認のため登録対象外（実際の取得可否は未確定）。
     {
       "name": "大幸運",
       "category": "超特殊能力",
@@ -261,7 +261,6 @@ window.PAWAADO_DATA.skillRankings = {
         "弓使い",
         "重戦士",
         "魔法使い",
-        "僧侶",
         "魔闘士",
         "双剣士"
       ],
@@ -294,10 +293,6 @@ window.PAWAADO_DATA.skillRankings = {
             "魔法使い": [
               498,
               498
-            ],
-            "僧侶": [
-              606,
-              606
             ],
             "魔闘士": [
               498,
@@ -341,10 +336,6 @@ window.PAWAADO_DATA.skillRankings = {
             "魔法使い": [
               332,
               830
-            ],
-            "僧侶": [
-              404,
-              1010
             ],
             "魔闘士": [
               332,
