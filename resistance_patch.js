@@ -257,7 +257,8 @@
     '不屈の精神',
     '不滅',
     '無頼漢の教え',
-    '魔力耐性'
+    '魔力耐性',
+    '命脈の環'
   ];
   const SUPER_ORDER_INDEX=new Map(SUPER_ORDER.map((name,index)=>[name,index]));
 
