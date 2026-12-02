@@ -11,7 +11,7 @@
  * ※ HP依存スキルの固定査定はnull（別途HPで計算）。
  */
 window.PAWAADO_DATA.skillRankings = {
-  "version": "2026-12-03-fortune-all-jobs-1",
+  "version": "2026-12-03-fortune-all-jobs-2",
   "description": "元画像・過去会話から統合されたスキルマスターを基に作成。レベル別費用は表示コツ時点の値。",
   "skills": [
     // 一点再生: 僧侶実測、他ジョブは単体攻撃倍率1%=45・回復査定0から算出。
@@ -13875,7 +13875,7 @@ window.PAWAADO_DATA.skillRankings = {
 window.PAWAADO_DATA.skillHintCosts = {
   "自戒の念": {
     2: {1: [22,106,0,28,0], 2: [25,123,0,32,0]},
-  }
+  },
   "魔力探求": {
     2: {
       1: [0, 0, 0, 58, 98],
