@@ -435,7 +435,7 @@
       const hpNote=document.getElementById('basicHpNote');
       const resistanceNote=document.getElementById('basicResistanceNote');
       if(hpNote)hpNote.textContent='HP依存の特殊能力は生命力'+D.rankingLifeByFamily[group]+'の状態で計算しています。';
-      if(resistanceNote)resistanceNote.textContent=group==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理・魔法攻撃耐性各2%）を含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。";
+      if(resistanceNote)resistanceNote.textContent=group==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理、魔法攻撃耐性2%）のみを含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。";
       tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.group===group)));
       window.scrollTo({top:0,behavior:'auto'});
     }
@@ -443,6 +443,6 @@
     render('剣士系統');
   })();
   </script>
-  <script src="skill_rankings.js?v=20261203-family-notes"></script>
+  <script src="skill_rankings.js?v=20261203-heavy-note"></script>
 </body>
 </html>

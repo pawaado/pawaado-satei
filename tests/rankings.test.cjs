@@ -261,5 +261,5 @@ test('heavy warrior defaults use the same compressed tenth-rounded resistance de
 test('basic notes follow selected family and only heavy warrior mentions innate resistance',()=>{
  const {c,tabs,elements}=load();
  const expected={'剣士系統':110,'重戦士系統':120,'弓使い系統':110,'魔法使い系統':95,'僧侶系統':110,'魔闘士系統':120};
- for(const tab of tabs){tab.click();const g=tab.dataset.group;assert.equal(elements.basicHpNote.textContent,'HP依存の特殊能力は生命力'+expected[g]+'の状態で計算しています。');assert.equal(elements.basicResistanceNote.textContent,g==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理・魔法攻撃耐性各2%）を含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。");}
+ for(const tab of tabs){tab.click();const g=tab.dataset.group;assert.equal(elements.basicHpNote.textContent,'HP依存の特殊能力は生命力'+expected[g]+'の状態で計算しています。');assert.equal(elements.basicResistanceNote.textContent,g==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理、魔法攻撃耐性2%）のみを含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。");}
 });

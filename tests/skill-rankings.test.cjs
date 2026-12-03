@@ -229,5 +229,5 @@ test('heavy warrior super resistance ranking includes initial 2 percent without 
 
 test('skill notes follow family in both single and total views',()=>{
  const {context:c,elements,jobButtons}=load();
- for(const button of jobButtons){button.click();const g=button.dataset.skillJob;for(const mode of ['Single','Total']){assert.equal(elements['skillHpNote'+mode].textContent,'HP依存の超特殊能力は生命力'+c.PAWAADO_DATA.rankingLifeByFamily[g]+'の状態で計算しています。');assert.equal(elements['skillResistanceNote'+mode].textContent,g==='重戦士系統'?"耐性に影響する超特殊能力は重戦士の初期耐性（物理・魔法攻撃耐性各2%）を含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。");}}
+ for(const button of jobButtons){button.click();const g=button.dataset.skillJob;for(const mode of ['Single','Total']){assert.equal(elements['skillHpNote'+mode].textContent,'HP依存の超特殊能力は生命力'+c.PAWAADO_DATA.rankingLifeByFamily[g]+'の状態で計算しています。');assert.equal(elements['skillResistanceNote'+mode].textContent,g==='重戦士系統'?"耐性に影響する超特殊能力は重戦士の初期耐性（物理、魔法攻撃耐性2%）のみを含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。");}}
 });
