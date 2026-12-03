@@ -34,7 +34,7 @@ function load(){
   vm.createContext(context);
   vm.runInContext(file('data.js'),context,{filename:'data.js'});
   vm.runInContext(file('skill_master.js'),context,{filename:'skill_master.js'});
-  vm.runInContext(file('skill_rankings.js'),context,{filename:'skill_rankings.js'});
+  vm.runInContext(file('skill_rankings.js').replace(/\}\)\(\);\s*$/, 'window.hpAudit={referenceHp,asRow,asTotalRow,asLowerIncludedRow};})();'),context,{filename:'skill_rankings.js'});
   return {context,elements,jobButtons,modeButtons};
 }
 function leader(html){
@@ -198,4 +198,23 @@ test('no registered skill costs require a reverse estimate',()=>{
   return skill.levels.filter(level=>level.tip!==target).map(level=>skill.name+' Lv'+level.lv);
  }).sort();
  assert.deepEqual(Array.from(unknown),[]);
+});
+
+test('life 110 drives all five HP-dependent supers and lower-included totals',()=>{
+ const {context:c}=load(),D=c.PAWAADO_DATA,A=c.hpAudit;
+ assert.equal(A.referenceHp,3605);
+ const supers=D.skillRankings.skills.filter(s=>s.hp);
+ assert.deepEqual(Array.from(supers,s=>s.name).sort(),['命脈の環','タフネス','そよかぜの加護','大真面目','鉄壁の盾'].sort());
+ for(const skill of supers)for(const job of Object.keys(D.jobFamilyByJob).filter(j=>D.skillJobEligible(skill,j))){
+  const rates=D.superScoreRules[skill.name].hpRates;let sum=0;
+  for(let i=0;i<skill.levels.length;i++){
+   let expected=3605*(rates[i]-(i?rates[i-1]:0));
+   const effect=skill.levels[i].effect||{},prev=i?skill.levels[i-1].effect||{}:{};
+   if(skill.name==='命脈の環')expected+=45*((effect.与ダメージ倍率||0)-(prev.与ダメージ倍率||0)+(job==='僧侶'?(effect.HP回復倍率||0)-(prev.HP回復倍率||0):0));
+   if(skill.name==='大真面目'&&['剣士','双剣士','重戦士','弓使い'].includes(job))expected+=45*((effect.物理攻撃倍率||0)-(prev.物理攻撃倍率||0));
+   const row=A.asRow(skill,job,i);assert(row.hp);assert(Math.abs(row.score-expected)<1e-8,skill.name+' '+job);sum+=expected;
+  }
+  const total=A.asTotalRow(skill,job);assert(Math.abs(total.score-sum)<1e-8);
+  if(skill.name==='タフネス'){const row=A.asLowerIncludedRow(skill,job,total);assert(row);assert(Math.abs(row.score-721)<1e-8);}
+ }
 });

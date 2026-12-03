@@ -39,11 +39,11 @@ test('resistance-impact markers are derived from canonical data rules',()=>{
   for(const name of ['免疫強化','意志','ガッツ','生命管理'])assert(!expected.has(name),name+' must have fixed appraisal');
  assert.deepEqual([...c.audit.resistanceImpactSkills].sort(),[...expected].sort());
 });
-test('HP-based rankings consistently use life-100 and avoid raw HP values',()=>{
- const {c}=load();assert.equal(c.audit.referenceHp,2670);
+test('HP-based rankings consistently use life-110 and avoid raw HP values',()=>{
+ const {c}=load();assert.equal(c.audit.referenceHp,3605);
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
- assert(html.includes('HP依存の特殊能力は生命力100の状態で計算しています。'));
- assert(html.includes('HP依存の超特殊能力は生命力100の状態で計算しています。'),'skill rankings use the same life reference');
+ assert(html.includes('HP依存の特殊能力は生命力110の状態で計算しています。'));
+ assert(html.includes('HP依存の超特殊能力は生命力110の状態で計算しています。'),'skill rankings use the same life reference');
  assert(!html.includes('HP1925'));
  assert(!html.includes('referenceHpNote'));assert(!html.includes('skillReferenceHpNote'));
  assert(load(undefined,false).elements.rankingRoot.innerHTML.includes('読み込めませんでした'));
@@ -236,3 +236,12 @@ test('Power ranking respects each job-group maximum and keeps 140–145 as one r
  const physical=c.audit.basicItems('物理職');
  for(const label of ['器用さ 120→130','器用さ 130→140','魔力 70→80','パワー 140→145'])assert(physical.some(r=>r.ability===label),label);
  });
+
+test('life 110 updates each HP-dependent basic skill without changing fixed components',()=>{
+ const {c}=load();
+ const expected={'忍耐':108.15,'生存本能':180.25,'頑丈な体':180.25,'護身の構え':180.25,'癒やしの心':36.05};
+ for(const group of ['物理職','魔法職','僧侶'])for(const [name,score] of Object.entries(expected)){
+  const row=c.audit.specialItems(group).find(r=>r.ability===name+' ※HP依存');assert(row,name);
+  assert(Math.abs(row.score-(score+(group==='僧侶'&&name==='癒やしの心'?90:0)))<1e-8,name+' '+group);
+ }
+});
