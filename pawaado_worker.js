@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261203-fortune-all-jobs-2', './skill_master.js?v=20261203-fortune-all-jobs-2');
+importScripts('./data.js?v=20261203-physical-magic-80', './skill_master.js?v=20261203-fortune-all-jobs-2');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
