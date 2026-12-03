@@ -11,7 +11,7 @@
  * ※ HP依存スキルの固定査定はnull（別途HPで計算）。
  */
 window.PAWAADO_DATA.skillRankings = {
-  "version": "2026-12-04-rapid-screw",
+  "version": "2026-12-04-magic-reform-tip2",
   "description": "元画像・過去会話から統合されたスキルマスターを基に作成。レベル別費用は表示コツ時点の値。",
   "skills": [
     // 一点再生: 僧侶実測、他ジョブは単体攻撃倍率1%=45・回復査定0から算出。
@@ -13932,6 +13932,9 @@ window.PAWAADO_DATA.skillRankings = {
  * 不朽の意志はゲーム実測と各成分の割引計算による確定値を含む。
  */
 window.PAWAADO_DATA.skillHintCosts = {
+  "魔力改変": {
+    2: {1: [0,0,0,83,74], 2: [0,0,0,96,85]},
+  },
   "自戒の念": {
     2: {1: [22,106,0,28,0], 2: [25,123,0,32,0]},
   },

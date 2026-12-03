@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-rapid-screw', './skill_master.js?v=20261204-rapid-screw');
+importScripts('./data.js?v=20261204-magic-reform-tip2', './skill_master.js?v=20261204-magic-reform-tip2');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
