@@ -218,3 +218,11 @@ test('life 110 drives all five HP-dependent supers and lower-included totals',()
   if(skill.name==='タフネス'){const row=A.asLowerIncludedRow(skill,job,total);assert(row);assert(Math.abs(row.score-721)<1e-8);}
  }
 });
+
+test('heavy warrior super resistance ranking includes initial 2 percent without counting baseline score',()=>{
+ const {context:c}=load(),D=c.PAWAADO_DATA,A=c.hpAudit;
+ const skill=D.skillRankings.skills.find(s=>s.name==='対魔の盾');
+ assert.equal(A.asRow(skill,'重戦士',0).score,553);
+ assert.equal(A.asRow(skill,'重戦士',1).score,413);
+ assert.equal(A.asTotalRow(skill,'重戦士').score,966);
+});

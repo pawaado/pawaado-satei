@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const root=path.resolve(__dirname,'..');
 function load(html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8'),data=true){
  const elements={rankingRoot:{innerHTML:''}};
- const tabs=['物理職','魔法職','僧侶'].map(group=>({dataset:{group},attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(t,fn){this.click=fn}}));
+ const tabs=["剣士系統","重戦士系統","弓使い系統","魔法使い系統","僧侶系統","魔闘士系統"].map(group=>({dataset:{group},attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(t,fn){this.click=fn}}));
  const c={document:{getElementById:id=>elements[id],querySelectorAll:()=>tabs},scrollTo(){}};c.window=c;vm.createContext(c);
  if(data)vm.runInContext(fs.readFileSync(path.join(root,'data.js'),'utf8'),c);
  const script=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(x=>x.trim()).join('\n');
@@ -22,8 +22,8 @@ test('special scores/costs match master data, zero scores are excluded, dual lev
  const {c}=load();const d=c.PAWAADO_DATA;
  for(const [g,def] of Object.entries(c.audit.groupDefs)){
   const rows=c.audit.specialItems(g);
-  for(const s of d.special){if(s[1]==='通常攻撃(双剣士)')continue;const score=Number(s[11])?Number(s[def.fixedIndex]||0)+c.audit.referenceHp*Number(s[11]):Number(s[def.scoreIndex]||0);const exp=s.slice(3,8).reduce((a,v)=>a+Number(v||0),0);const names=s[1]==='〜攻撃'?['火攻撃','風攻撃','水攻撃']:[s[1]];for(const name of names){const item=rows.find(r=>r.ability===name||r.ability===name+' ※HP依存');if(score===0||exp<=0){assert(!item);continue;}assert(item,name);assert.equal(item.score,score);assert.equal(item.exp,exp);}}
-  const dual=rows.filter(r=>r.ability.startsWith('通常攻撃(双剣士)'));assert.equal(dual.length,g==='物理職'?5:0);
+  for(const s of d.special){if((d.academyMaster?.academies||[]).some(a=>a.dualAttack?.skillName===s[1]))continue;const score=Number(s[11])?Number(s[def.fixedIndex]||0)+c.audit.referenceHp*Number(s[11]):Number(s[def.scoreIndex]||0)+d.rankingSpecialResistanceAdjustment(def.jobs[0],s[1]);const exp=s.slice(3,8).reduce((a,v)=>a+Number(v||0),0);const names=s[1]==='〜攻撃'?['火攻撃','風攻撃','水攻撃']:[s[1]];for(const name of names){const item=rows.find(r=>r.ability===name||r.ability===name+' ※HP依存');if(score===0||exp<=0){assert(!item);continue;}assert(item,name);assert.equal(item.score,score);assert.equal(item.exp,exp);}}
+  const dual=rows.filter(r=>r.ability.startsWith('通常攻撃(双剣士)'));assert.equal(dual.length,g==='剣士系統'?5:0);
  }
 });
 test('tab clicks render each group and expose a single pressed state',()=>{
@@ -51,13 +51,13 @@ test('HP-based rankings consistently use life-110 and avoid raw HP values',()=>{
 test('ranking notes use the renamed section and do not describe the expanded elemental attack',()=>{
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
  assert.equal((html.match(/<h2>注記<\/h2>/g)||[]).length,2);
- assert(html.includes('物理職は剣士・重戦士・弓使い系統を、魔法職は魔法使い・魔闘士系統を指します。'));
+ assert(html.includes('基本能力は各ジョブ系統で取得可能な上限まで掲載しています（未確認区間を除く）。'));
  assert(!html.includes('～攻撃は火攻撃、風攻撃、水攻撃のいずれかを指します。'));
  const basicNotes=html.split('<section class="notes">')[1]?.split('</section>')[0]||'';
  assert(!basicNotes.includes('コツLv0で比較しています'));
  assert(html.includes('汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。'));
  assert(!html.includes('コツLv2から換算した参考値'));
- assert(html.includes('data-group="僧侶" aria-pressed="false">僧侶系統</button>'));
+ assert(html.includes('data-group="僧侶系統" aria-pressed="false">僧侶系統</button>'));
 });
 test('generic 〜攻撃 becomes three independently ranked rows ordered 火→風→水',()=>{
  const {c}=load();const master=c.PAWAADO_DATA.special.find(x=>x[1]==='〜攻撃');
@@ -94,9 +94,9 @@ test('display tab switches do not alter ranking numbers, experience, or ordering
 test('target-specific fractional scores are preserved in rankings',()=>{
  const {c}=load();
  for(const [name,group,index] of [
-  ['対ヌメリン◎','物理職',8],
-  ['対ウンディーネ◎','魔法職',9],
-  ['対ウンディーネ◎','僧侶',10]
+  ['対ヌメリン◎','剣士系統',8],
+  ['対ウンディーネ◎','魔闘士系統',9],
+  ['対ウンディーネ◎','僧侶系統',10]
  ]){
   const ability=c.PAWAADO_DATA.special.find(row=>row[1]===name);
   assert(ability,`missing skill: ${name}`);
@@ -110,7 +110,7 @@ test('target-specific fractional scores are preserved in rankings',()=>{
 
 test('both ranking note blocks use the requested resistance wording',()=>{
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
- assert(html.includes('耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。'));
+ assert(html.includes('耐性に影響する特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。'));
  assert(html.includes('id="skillRankNoteSingle"')&&html.includes('id="skillRankNoteTotal"'),'skill notes switch by display mode');
  assert(!html.includes('重戦士のジョブ固有耐性を含めず'));
  assert(!html.includes('重戦士の固有耐性や他の耐性系能力'));
@@ -167,16 +167,16 @@ test('physical power 110–145 rankings use verified steps grouped at milestones
   ['パワー 130→140',1183,2500],
   ['パワー 140→145',580,1450]
  ];
- const rows=c.audit.allItems('物理職');
+ const rows=c.audit.allItems('弓使い系統');
  for(const [name,score,exp] of expected){
   const r=rows.find(x=>x.ability===name);
   assert(r,'missing '+name);assert.equal(r.score,score);assert.equal(r.exp,exp);
   assert(Math.abs(r.eff-score/exp)<1e-12);
  }
- for(const group of ['魔法職','僧侶']){
+ for(const group of ['魔闘士系統','僧侶系統']){
   assert(!c.audit.basicItems(group).some(x=>expected.some(([name])=>x.ability===name)));
  }
- tabs[0].click();for(const [name] of expected)assert(elements.rankingRoot.innerHTML.includes(name));
+ tabs[2].click();for(const [name] of expected)assert(elements.rankingRoot.innerHTML.includes(name));
  const D=c.PAWAADO_DATA;
  const at=(t,v)=>t.find(x=>{const [a,b]=x[0].split('→').map(Number);return a<=v&&v<b;});
  for(const [from,to,vec,score] of [
@@ -204,25 +204,25 @@ test('physical power 110–145 rankings use verified steps grouped at milestones
  const {c}=load(),D=c.PAWAADO_DATA;
  const rows=D.academies.filter(r=>r[0]==='アクアバレルアカデミー').map(r=>Array.from(r.slice(1)));
  assert.deepEqual(JSON.parse(JSON.stringify(rows)),[["弓使い",110,145,80,140,95,105],["僧侶",130,80,145,105,110,105],["魔闘士",120,80,145,130,100,100],["オーブストライカー",125,80,155,155,105,105]]);
- assert(c.audit.basicItems('物理職').some(r=>r.ability==='パワー 140→145'));
- assert(c.audit.basicItems('魔法職').some(r=>r.ability==='魔力 120→125'));
- assert(!c.audit.basicItems('魔法職').some(r=>r.ability==='魔力 125→155'));
+ assert(c.audit.basicItems('弓使い系統').some(r=>r.ability==='パワー 140→145'));
+ assert(c.audit.basicItems('魔闘士系統').some(r=>r.ability==='魔力 120→125'));
+ assert(!c.audit.basicItems('魔闘士系統').some(r=>r.ability==='魔力 125→155'));
  });
 
 test('Power ranking respects each job-group maximum and keeps 140–145 as one row',()=>{
  const {c}=load();
- for(const [group,maximum] of [['物理職',145],['魔法職',90],['僧侶',80]]){
+ for(const [group,maximum] of [['弓使い系統',145],['魔闘士系統',90],['僧侶系統',80]]){
   const rows=c.audit.basicItems(group).filter(x=>x.ability.startsWith('パワー '));
   assert.equal(Math.max(...rows.map(x=>Number(x.ability.split('→')[1]))),maximum);
   assert(!rows.some(x=>x.ability.includes('142')));
-  if(group==='僧侶'){const r=rows.find(x=>x.ability==='パワー 70→80');assert(r);assert.equal(r.score,184);assert.equal(r.exp,730);}
-  if(group==='物理職'){const r=rows.find(x=>x.ability==='パワー 140→145');assert(r);assert.equal(r.score,580);assert.equal(r.exp,1450);}
+  if(group==='僧侶系統'){const r=rows.find(x=>x.ability==='パワー 70→80');assert(r);assert.equal(r.score,184);assert.equal(r.exp,730);}
+  if(group==='弓使い系統'){const r=rows.find(x=>x.ability==='パワー 140→145');assert(r);assert.equal(r.score,580);assert.equal(r.exp,1450);}
  }
 });
 
  test('Aqua Barrel expands every basic ability ranking to the verified group maximum',()=>{
  const {c}=load();
- const maxima={'物理職':[120,145,80,140,115,115],'魔法職':[120,90,125,140,105,105],'僧侶':[120,80,125,105,110,105]};
+ const maxima={'剣士系統':[110,130,70,120,100,95],'重戦士系統':[120,70,66,65,115,115],'弓使い系統':[110,145,80,140,95,105],'魔法使い系統':[95,65,116,105,75,95],'僧侶系統':[120,80,125,105,110,105],'魔闘士系統':[120,90,125,140,105,105]};
  const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
  for(const [group,limits] of Object.entries(maxima)){
   const rows=c.audit.basicItems(group);
@@ -233,15 +233,27 @@ test('Power ranking respects each job-group maximum and keeps 140–145 as one r
    assert.equal(intervals.reduce((n,[a,b])=>n+b-a,0),limits[i]-1,group+' '+name+' continuous coverage');
   });
  }
- const physical=c.audit.basicItems('物理職');
+ const physical=c.audit.basicItems('弓使い系統');
  for(const label of ['器用さ 120→130','器用さ 130→140','魔力 70→80','パワー 140→145'])assert(physical.some(r=>r.ability===label),label);
  });
 
 test('life 110 updates each HP-dependent basic skill without changing fixed components',()=>{
  const {c}=load();
  const expected={'忍耐':108.15,'生存本能':180.25,'頑丈な体':180.25,'護身の構え':180.25,'癒やしの心':36.05};
- for(const group of ['物理職','魔法職','僧侶'])for(const [name,score] of Object.entries(expected)){
+ for(const group of Object.keys(c.audit.groupDefs))for(const [name,score] of Object.entries(expected)){
   const row=c.audit.specialItems(group).find(r=>r.ability===name+' ※HP依存');assert(row,name);
-  assert(Math.abs(row.score-(score+(group==='僧侶'&&name==='癒やしの心'?90:0)))<1e-8,name+' '+group);
+  assert(Math.abs(row.score-(score+(group==='僧侶系統'&&name==='癒やしの心'?90:0)))<1e-8,name+' '+group);
  }
+});
+
+test('heavy warrior defaults use the same compressed tenth-rounded resistance deltas as worker',()=>{
+ const {c}=load(),D=c.PAWAADO_DATA;
+ const heavy=c.audit.specialItems('重戦士系統'),bow=c.audit.specialItems('弓使い系統');
+ const score=(rows,name)=>rows.find(r=>r.ability===name)?.score;
+ for(const name of ['物理防御○','物理防御◎','魔法防御○','魔法防御◎','ケガしにくさ○','ケガしにくさ◎'])assert.equal(score(heavy,name),140,name);
+ assert.equal(score(heavy,'がむしゃら'),score(bow,'がむしゃら')+14);
+ assert.equal(score(heavy,'ヒーラー魂'),score(bow,'ヒーラー魂')+7);
+ assert.equal(D.rankingSpecialResistanceAdjustment('剣士','がむしゃら'),0);
+ assert.equal(D.rankingSuperResistanceAdjustment('重戦士','対魔の盾',0),-7);
+ assert.equal(D.rankingSuperResistanceAdjustment('重戦士','対魔の盾',1),-7);
 });

@@ -66,7 +66,8 @@
   function asRow(skill,job,index){
     const l=skill.levels[index],normalized=rankingCost(skill,l),cost=normalized.cost;
     const exp=totalCost(cost),hp=Boolean(skill.hp);
-    const score=hp?hpScore(skill,job,index):D.skillJobScore(skill,l,job)?.[0];
+    const baseScore=hp?hpScore(skill,job,index):D.skillJobScore(skill,l,job)?.[0];
+    const score=typeof baseScore==='number'?baseScore+D.rankingSuperResistanceAdjustment(job,skill.name,index):baseScore;
     const canRank=exp>0&&typeof score==='number'&&Number.isFinite(score);
     const phase='single'+l.lv;
     const detail=skill.category==='超特殊能力'?Object.entries(l.effect||{}).map(([name,value])=>name+' '+(typeof value==='number'&&value>0?'+':'')+value+(typeof value==='number'?'%':'')).join('、'):'';
@@ -126,7 +127,7 @@
   function lowerScore(row,job){
     const type=job==='僧侶'?2:physicalJobs.has(job)?0:1;
     const score=row[8+type];
-    if(typeof score==='number'&&Number.isFinite(score))return score;
+    if(typeof score==='number'&&Number.isFinite(score))return score+D.rankingSpecialResistanceAdjustment(job,row[1]);
     if(score==='HP依存'&&referenceHp>0){
       const rate=Number(row[11]),fixed=Number(row[12+type]||0);
       return Number.isFinite(rate)&&Number.isFinite(fixed)?referenceHp*rate+fixed:null;

@@ -158,10 +158,13 @@
       <button class="ranking-mode-tab" type="button" data-ranking-mode="skills" role="tab" aria-selected="false" aria-pressed="false" aria-controls="skillRankingView"><span class="mode-title-first">必殺技・アクションスキル・</span><span class="mode-title-second">超特殊能力</span></button>
     </nav>
     <div id="basicRankingView">
-    <nav class="tabs" aria-label="職種分類">
-      <button class="tab" type="button" data-group="物理職" aria-pressed="true">物理職</button>
-      <button class="tab" type="button" data-group="魔法職" aria-pressed="false">魔法職</button>
-      <button class="tab" type="button" data-group="僧侶" aria-pressed="false">僧侶系統</button>
+    <nav class="tabs" aria-label="ジョブ系統の選択">
+      <button class="tab" type="button" data-group="剣士系統" aria-pressed="true">剣士系統</button>
+      <button class="tab" type="button" data-group="重戦士系統" aria-pressed="false">重戦士系統</button>
+      <button class="tab" type="button" data-group="弓使い系統" aria-pressed="false">弓使い系統</button>
+      <button class="tab" type="button" data-group="魔法使い系統" aria-pressed="false">魔法使い系統</button>
+      <button class="tab" type="button" data-group="僧侶系統" aria-pressed="false">僧侶系統</button>
+      <button class="tab" type="button" data-group="魔闘士系統" aria-pressed="false">魔闘士系統</button>
     </nav>
 
     <section class="ranking-card">
@@ -171,10 +174,10 @@
     <section class="notes">
       <h2>注記</h2>
       <ul>
-        <li>物理職は剣士・重戦士・弓使い系統を、魔法職は魔法使い・魔闘士系統を指します。</li>
+        <li>基本能力は各ジョブ系統で取得可能な上限まで掲載しています（未確認区間を除く）。</li>
         <li>基本能力の小数点以下の査定が不明であることなどから、実際の査定効率と異なる可能性があります。</li>
         <li>HP依存の特殊能力は生命力110の状態で計算しています。</li>
-        <li>耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
+        <li>耐性に影響する特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
         <li>査定が0の特殊能力は掲載していません。</li>
       </ul>
     </section>
@@ -201,14 +204,14 @@
           <ul>
             <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
             <li>HP依存の超特殊能力は生命力110の状態で計算しています。</li>
-            <li>耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
+            <li>耐性に影響する超特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
           </ul>
         </div>
         <div id="skillRankNoteTotal" hidden>
           <ul>
             <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
             <li>HP依存の超特殊能力は生命力110の状態で計算しています。</li>
-            <li>耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
+            <li>耐性に影響する超特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
             <li>下位能力込みと記載した超特殊能力は下位の特殊能力（コツなし）を含めて計算しています。</li>
           </ul>
         </div>
@@ -216,8 +219,8 @@
     </div>
   </main>
 
-  <script src="data.js?v=20261203-aquabarrel-rankings"></script>
-  <script src="skill_master.js?v=20261203-aquabarrel-rankings"></script>
+  <script src="data.js?v=20261203-family-resistance"></script>
+  <script src="skill_master.js?v=20261203-family-resistance"></script>
   <script>
   (()=>{
     const D=window.PAWAADO_DATA;
@@ -241,15 +244,16 @@
       .map(([name])=>name)
   ]);
 
-    const groupDefs={
-      '物理職':{jobs:['剣士','重戦士','弓使い','双剣士'],scoreIndex:8,fixedIndex:12,dual:true},
-      '魔法職':{jobs:['魔法使い','魔闘士','オーブストライカー'],scoreIndex:9,fixedIndex:13,dual:false},
-      '僧侶':{jobs:['僧侶'],scoreIndex:10,fixedIndex:14,dual:false}
-    };
+    const groupDefs=Object.fromEntries(["剣士系統","重戦士系統","弓使い系統","魔法使い系統","僧侶系統","魔闘士系統"].map(group=>{
+      const jobs=Object.keys(D.jobFamilyByJob||{}).filter(job=>D.jobFamilyByJob[job]===group);
+      const physical=['剣士系統','重戦士系統','弓使い系統'].includes(group);
+      const scoreIndex=physical?8:group==='僧侶系統'?10:9;
+      return [group,{jobs,physical,scoreIndex,fixedIndex:scoreIndex+4}];
+    }));
     const abilityDefs=[
       {name:'生命力',academyIndex:2,cost:'life',score:'life'},
-      {name:'パワー',academyIndex:3,cost:'powerCost',scoreByGroup:g=>g==='物理職'?'powerPhysicalScore':'powerMagicScore'},
-      {name:'魔力',academyIndex:4,cost:'magicCost',scoreByGroup:g=>(g==='魔法職'||g==='僧侶')?'magicMagicScore':'magicPhysicalScore'},
+      {name:'パワー',academyIndex:3,cost:'powerCost',scoreByGroup:g=>groupDefs[g].physical?'powerPhysicalScore':'powerMagicScore'},
+      {name:'魔力',academyIndex:4,cost:'magicCost',scoreByGroup:g=>groupDefs[g].physical?'magicPhysicalScore':'magicMagicScore'},
       {name:'器用さ',academyIndex:5,cost:'dexCost',score:'dexScore'},
       {name:'耐久力',academyIndex:6,cost:'staminaCost',score:'staminaScore'},
       {name:'精神力',academyIndex:7,cost:'mentalCost',score:'mentalScore'}
@@ -354,7 +358,7 @@
       }
       const raw=row[def.scoreIndex];
       if(raw==='HP依存') return 0;
-      return Number(raw||0);
+      return Number(raw||0)+D.rankingSpecialResistanceAdjustment(def.jobs[0],row[1]);
     }
     function specialItems(group){
       const items=[];
@@ -433,9 +437,9 @@
       window.scrollTo({top:0,behavior:'auto'});
     }
     tabs.forEach(tab=>tab.addEventListener('click',()=>render(tab.dataset.group)));
-    render('物理職');
+    render('剣士系統');
   })();
   </script>
-  <script src="skill_rankings.js?v=20261203-life110"></script>
+  <script src="skill_rankings.js?v=20261203-family-resistance"></script>
 </body>
 </html>

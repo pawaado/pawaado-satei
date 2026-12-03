@@ -5025,3 +5025,50 @@ window.PAWAADO_DATA.skillCandidateLevelCost=function(skill,level,hint){
   if(!Array.isArray(source)||source.length!==5||source.some(x=>!Number.isInteger(Number(x))||Number(x)<0))return null;
   return source.map(Number);
 };
+
+// ランキング用：ジョブ固有初期耐性だけを持つ状態での追加査定補正。
+// 圧縮・小数1桁切り上げは Worker と同じ。初期耐性そのものは査定に含めない。
+window.PAWAADO_DATA.rankingResistanceAdjustment=function(job,transitions){
+  const rules=this.resistanceRules||{},defaults=rules.jobDefaults?.[job]||{};
+  const round=p=>Math.ceil(p*10-1e-9)/10;
+  let correction=0;
+  for(const [type,from,to] of transitions){
+    const initial=Number(defaults[type]||0),rate=Number(rules.scorePerPercent?.[type]||0);
+    if(!initial||!rate||(rules.additiveTypes||[]).includes(type))continue;
+    const displayed=v=>round((1-(1-initial/100)*(1-Number(v)/100))*100);
+    correction+=(displayed(to)-displayed(from)-(Number(to)-Number(from)))*rate;
+  }
+  return Math.round(correction*1e9)/1e9;
+};
+window.PAWAADO_DATA.rankingSpecialResistanceAdjustment=function(job,name){
+  const rules=this.resistanceRules||{},steps=[];
+  for(const pair of rules.pairSources||[]){
+    if(name!==pair.lower&&name!==pair.upper)continue;
+    for(const type of pair.types||[pair.type]){
+      steps.push([type,name===pair.upper?pair.lowerValue:0,name===pair.upper?pair.upperValue:pair.lowerValue]);
+    }
+  }
+  for(const [type,value] of rules.directEffects?.[name]||[])steps.push([type,0,value]);
+  return this.rankingResistanceAdjustment(job,steps);
+};
+window.PAWAADO_DATA.rankingSuperResistanceAdjustment=function(job,name,index){
+  const def=this.superResistances?.[name];if(!def)return 0;
+  const steps=[];
+  for(const type of def.types||[]){
+    const levels=def.levelsByType?.[type]||def.levels||[];
+    let before=index?Number(levels[index-1]):0;
+    if(!index){
+      // 上位スキルが下位能力を置き換える場合は下位取得済みからの増分。
+      const included=new Set(def.includes||[]);
+      for(const pair of this.resistanceRules.pairSources||[]){
+        if(!(pair.types||[pair.type]).includes(type))continue;
+        if(included.has(pair.upper))before=Number(pair.upperValue);
+        else if(included.has(pair.lower))before=Number(pair.lowerValue);
+      }
+      for(const lower of included)for(const [t,value] of this.resistanceRules.directEffects?.[lower]||[])if(t===type)before=Number(value);
+    }
+    const after=Number(levels[index]);
+    if(Number.isFinite(before)&&Number.isFinite(after))steps.push([type,before,after]);
+  }
+  return this.rankingResistanceAdjustment(job,steps);
+};
