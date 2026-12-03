@@ -205,7 +205,7 @@ test('physical power 110–145 rankings use verified steps grouped at milestones
  const rows=D.academies.filter(r=>r[0]==='アクアバレルアカデミー').map(r=>Array.from(r.slice(1)));
  assert.deepEqual(JSON.parse(JSON.stringify(rows)),[["弓使い",110,145,80,140,95,105],["僧侶",130,80,145,105,110,105],["魔闘士",120,80,145,130,100,100],["オーブストライカー",125,80,155,155,105,105]]);
  assert(c.audit.basicItems('弓使い系統').some(r=>r.ability==='パワー 140→145'));
- assert(c.audit.basicItems('魔闘士系統').some(r=>r.ability==='魔力 120→125'));
+ assert(c.audit.basicItems('魔闘士系統').some(r=>r.ability==='魔力 120→130'));
  assert(!c.audit.basicItems('魔闘士系統').some(r=>r.ability==='魔力 125→155'));
  });
 
@@ -222,7 +222,7 @@ test('Power ranking respects each job-group maximum and keeps 140–145 as one r
 
  test('Aqua Barrel expands every basic ability ranking to the verified group maximum',()=>{
  const {c}=load();
- const maxima={'剣士系統':[110,130,70,120,100,95],'重戦士系統':[120,70,66,65,115,115],'弓使い系統':[110,145,80,140,95,105],'魔法使い系統':[95,65,116,105,75,95],'僧侶系統':[130,80,125,105,110,105],'魔闘士系統':[125,90,125,140,105,105]};
+ const maxima={'剣士系統':[110,130,70,120,100,95],'重戦士系統':[120,70,66,65,115,115],'弓使い系統':[110,145,80,140,95,105],'魔法使い系統':[95,65,116,105,75,95],'僧侶系統':[130,80,145,105,110,105],'魔闘士系統':[125,90,155,155,105,105]};
  const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
  for(const [group,limits] of Object.entries(maxima)){
   const rows=c.audit.basicItems(group);
@@ -270,3 +270,13 @@ test('basic notes follow selected family and only heavy warrior mentions innate 
  assert(row);assert.equal(row.score,935);assert.equal(row.exp,2600);assert.equal(row.eff,935/2600);
  for(const [lv,hp] of [[120,4540],[129,5350],[130,5475]])assert.equal(D.hp.find(r=>r[0]===lv)[1],hp);
  });
+
+
+test('Magic and dexterity rankings extend to 155 with measured milestone bonuses',()=>{
+ const {c}=load();
+ const rows=c.audit.basicItems('魔闘士系統');
+ for(const [ability,score,exp] of [['魔力 120→130',1183,2500],['魔力 130→140',1183,2500],['魔力 140→150',1183,3000],['魔力 150→155',580,1500],['器用さ 140→150',972,2900],['器用さ 150→155',480,1450]]){
+  const row=rows.find(r=>r.ability===ability);assert(row,ability);assert.equal(row.score,score,ability);assert.equal(row.exp,exp,ability);
+ }
+ const priest=c.audit.basicItems('僧侶系統').find(r=>r.ability==='魔力 140→145');assert(priest);assert.equal(priest.score,580);assert.equal(priest.exp,1500);
+});
