@@ -216,8 +216,8 @@
     </div>
   </main>
 
-  <script src="data.js?v=20261203-aquabarrel"></script>
-  <script src="skill_master.js?v=20261203-fortune-all-jobs-2"></script>
+  <script src="data.js?v=20261203-aquabarrel-rankings"></script>
+  <script src="skill_master.js?v=20261203-aquabarrel-rankings"></script>
   <script>
   (()=>{
     const D=window.PAWAADO_DATA;
@@ -379,7 +379,7 @@
       // 各ジョブの専用「通常攻撃」を対応する職種ランキングへ追加する。
       const masters=(D.academyMaster?.academies||[])
         .map(a=>a?.dualAttack).filter(a=>a?.levels&&groupDefs[group].jobs.includes(a.internalJob));
-      for(const attack of masters){
+      for(const attack of new Map(masters.map(a=>[a.skillName,a])).values()){
         Object.keys(attack.levels).map(Number).sort((a,b)=>a-b).forEach(lv=>{
           const stage=attack.levels[String(lv)]||attack.levels[lv];
           const exp=(stage.cost||[]).reduce((sum,n)=>sum+Number(n||0),0);

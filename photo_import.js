@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const D=window.PAWAADO_DATA;
-  const PHOTO_IMPORT_BUILD='20261203-aquabarrel';
+  const PHOTO_IMPORT_BUILD='20261203-aquabarrel-rankings';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -891,11 +891,7 @@
     return c;
   }
   // IMG_2701 実画像：命脈の環、2段目2列目の文字形状（64×10、輝度100未満）。
-  HYBRID_ABILITY_MASKS['命脈の環']=[
-    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOH+AB/gAAAD+f4/P+AAAAf9/n+b4AAAAgH+bZ/gAAAD+f5tn+AAAALp/nmf4ACAA/n6f7/gAI=',
-    'AAAAAAAAAAAAAAAAAAAAAADh/gAf4AAAA/n+Pz/gAAAH/f5/m+AAAAIB/m2f4AAAA/n+bZ/gAAAC6f55n+AAgAP5+n+/4ACAA/nrNxdgAI=',
-    'AAAAAAAAAAAAA4f4AH+AAAAP5/j8/4AAAB/3+f5vgAAACAf5tn+AAAAP5/m2f4AAAAun+eZ/gAIAD+fp/v+AAgAP56zcXYACAAAAAAAAAAI='
-  ];
+  HYBRID_ABILITY_MASKS['命脈の環']=["AAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHB/AA/wAAAB/n8Pz/AAAAH+f5/F8AAAAQB/O2/4AAAB/n+2b/AAA=","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcH8AD/AAAAH+fw/P8AAAAf5/n8XwAAABAH87b/gAAAH+f7Zv8AAAAf5/tufwACAB/v+dz/AAI=","AAAAAAAAAAAABwfwAP8AAAAf5/D8/wAAAB/n+fxfAAAAEAfztv+AAAAf5/tm/wAAAB/n+25/AAIAH+/53P8AAgAf7/jYvwACAAAAAAAAAAI=","AB/n8Pz/AAAAH+f5/F8AAAAQB/O2/4AAAB/n+2b/AAAAH+f7bn8AAgAf7/nc/wACAB/v+Ni/AAIAAAAAAAAAAgAAAAAAAAAAAAAAAAAHAD4="];
   function inkMask(image,rect,blockX,blockY,threshold=100){
     const c=canonicalCrop(image,rect),ctx=c.getContext('2d'),data=ctx.getImageData(0,0,c.width,c.height).data;
     const outW=Math.floor(c.width/blockX),outH=Math.floor(c.height/blockY),out=new Uint8Array(outW*outH);

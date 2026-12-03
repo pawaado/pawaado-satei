@@ -208,3 +208,14 @@ test('physical power 110–145 rankings use verified steps grouped at milestones
  assert(c.audit.basicItems('魔法職').some(r=>r.ability==='魔力 120→125'));
  assert(!c.audit.basicItems('魔法職').some(r=>r.ability==='魔力 125→155'));
  });
+
+test('Power ranking respects each job-group maximum and keeps 140–145 as one row',()=>{
+ const {c}=load();
+ for(const [group,maximum] of [['物理職',145],['魔法職',90],['僧侶',80]]){
+  const rows=c.audit.basicItems(group).filter(x=>x.ability.startsWith('パワー '));
+  assert.equal(Math.max(...rows.map(x=>Number(x.ability.split('→')[1]))),maximum);
+  assert(!rows.some(x=>x.ability.includes('142')));
+  if(group==='僧侶'){const r=rows.find(x=>x.ability==='パワー 70→80');assert(r);assert.equal(r.score,184);assert.equal(r.exp,730);}
+  if(group==='物理職'){const r=rows.find(x=>x.ability==='パワー 140→145');assert(r);assert.equal(r.score,580);assert.equal(r.exp,1450);}
+ }
+});
