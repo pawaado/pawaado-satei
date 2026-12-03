@@ -1,0 +1,53 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+test('ラピッドスクリュー: exact costs, scores, conditions and exclusive job',()=>{
+ const c={window:{}};
+ for(const f of ['data.js','skill_master.js'])vm.runInNewContext(read(f),c);
+ const D=c.window.PAWAADO_DATA,entries=D.skillRankings.skills.filter(x=>x.name==='ラピッドスクリュー');
+ assert.equal(entries.length,1);
+ const s=entries[0];
+ assert.equal(s.category,'必殺技');assert.equal(s.kind,'固有');assert.equal(s.attribute,'水');
+ assert.deepEqual(Array.from(s.jobs),['オーブストライカー']);
+ assert(D.skillJobEligible(s,'オーブストライカー'));assert(!D.skillJobEligible(s,'魔闘士'));
+ assert.equal(s.levels.length,3);
+ const costs=[[0,32,126,126,63],[0,49,194,194,97],[0,146,583,583,292]];
+ const totals=[2000,3600,5200];
+ for(let i=0;i<3;i++){
+  const l=s.levels[i],lv=i+1,n=[20,50,70][i];
+  assert.equal(l.lv,lv);assert.equal(l.tip,1);
+  assert.equal(l.condition,'魔力'+n+'以上・器用さ'+n+'以上');
+  assert.deepEqual(Array.from(l.cost),costs[i]);
+  assert.deepEqual(Array.from(D.skillJobScore(s,l,'オーブストライカー')),[i?1600:2000,totals[i]]);
+  assert.deepEqual(Array.from(D.skillCandidateLevelCost(s,lv,1)),costs[i]);
+  assert.equal(D.skillCandidateLevelCost(s,lv,2),null);
+  assert(!Object.hasOwn(l,'description'));assert(!Object.hasOwn(l,'effect'));
+ }
+});
+test('ラピッドスクリュー: 魔法使いのLv.別と累計ランキングに登録',()=>{
+ const elems={basicRankingView:{hidden:false},skillRankingView:{hidden:true},skillRankingRoot:{innerHTML:''}};
+ const btn=dataset=>({dataset,setAttribute(){},addEventListener(event,handler){if(event==='click')this.click=handler}});
+ const mode=['basic','skills'].map(rankingMode=>btn({rankingMode}));
+ const jobs=['剣士系統','魔闘士系統'].map(skillJob=>btn({skillJob}));
+ const levels=['single','total'].map(skillLevelMode=>btn({skillLevelMode}));
+ const c={location:{search:'?mode=skills'},URLSearchParams,document:{getElementById:id=>elems[id]||null,querySelectorAll:q=>q==='[data-ranking-mode]'?mode:q==='[data-skill-job]'?jobs:q==='[data-skill-level-mode]'?levels:[]}};
+ c.window=c;vm.createContext(c);
+ for(const f of ['data.js','skill_master.js','skill_rankings.js'])vm.runInContext(read(f),c,{filename:f});
+ const rows=()=> (elems.skillRankingRoot.innerHTML.match(/<tr class="[^"]*">[\s\S]*?<\/tr>/g)||[]).filter(r=>r.includes('title="ラピッドスクリュー"'));
+ jobs[0].click();assert.equal(rows().length,0,'no appearance in swordsman rankings');
+ jobs[1].click();
+ const single=rows();
+ assert.equal(single.length,3);
+ assert(single.some(r=>r.includes('Lv.1</span>')&&r.includes('<td class="skill-rank-score">2000</td>')&&r.includes('<td class="skill-rank-exp">347</td>')));
+ assert(single.some(r=>r.includes('Lv.2</span>')&&r.includes('<td class="skill-rank-score">1600</td>')&&r.includes('<td class="skill-rank-exp">534</td>')));
+ assert(single.some(r=>r.includes('Lv.3</span>')&&r.includes('<td class="skill-rank-score">1600</td>')&&r.includes('<td class="skill-rank-exp">1604</td>')));
+ levels[1].click();
+ const total=rows();
+ assert.equal(total.length,1);
+ assert(total[0].includes('<td class="skill-rank-score">5200</td>'));
+ assert(total[0].includes('<td class="skill-rank-exp">2485</td>'));
+});
