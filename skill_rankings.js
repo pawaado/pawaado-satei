@@ -217,6 +217,12 @@
     if(unranked.length){html+=`<tr class="skill-separator"><td colspan="6">条件依存・査定未確定（順位対象外） ${unranked.length}件</td></tr>`;unranked.forEach(row=>html+=tr(row,null));}
     html+='</tbody></table>';
     root.innerHTML=ranked.length||unranked.length?html:'<div class="skill-empty">この条件に該当するスキルはありません。</div>';
+    for(const mode of ['Single','Total']){
+      const hpNote=document.getElementById('skillHpNote'+mode);
+      const resistanceNote=document.getElementById('skillResistanceNote'+mode);
+      if(hpNote)hpNote.textContent='HP依存の超特殊能力は生命力'+D.rankingLifeByFamily[currentGroup]+'の状態で計算しています。';
+      if(resistanceNote)resistanceNote.textContent=currentGroup==='重戦士系統'?"耐性に影響する超特殊能力は重戦士の初期耐性（物理・魔法攻撃耐性各2%）を含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。";
+    }
     if(singleNote)singleNote.hidden=currentLevelMode==='total';
     if(totalNote)totalNote.hidden=currentLevelMode!=='total';
     jobButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.skillJob===currentGroup)));

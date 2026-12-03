@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 function load(html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8'),data=true){
- const elements={rankingRoot:{innerHTML:''}};
+ const elements={rankingRoot:{innerHTML:''},basicHpNote:{textContent:''},basicResistanceNote:{textContent:''}};
  const tabs=["剣士系統","重戦士系統","弓使い系統","魔法使い系統","僧侶系統","魔闘士系統"].map(group=>({dataset:{group},attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(t,fn){this.click=fn}}));
  const c={document:{getElementById:id=>elements[id],querySelectorAll:()=>tabs},scrollTo(){}};c.window=c;vm.createContext(c);
  if(data)vm.runInContext(fs.readFileSync(path.join(root,'data.js'),'utf8'),c);
@@ -42,8 +42,8 @@ test('resistance-impact markers are derived from canonical data rules',()=>{
 test('HP-based rankings consistently use life-110 and avoid raw HP values',()=>{
  const {c}=load();for(const [group,hp] of Object.entries({'剣士系統':3605,'重戦士系統':4540,'弓使い系統':3605,'魔法使い系統':2273,'僧侶系統':3605,'魔闘士系統':4540}))assert.equal(c.audit.referenceHp(group),hp);
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
- assert(html.includes('HP依存の特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。'));
- assert(html.includes('HP依存の超特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。'),'skill rankings use the same life reference');
+ assert(html.includes('HP依存の特殊能力は生命力110の状態で計算しています。'));
+ assert(html.includes('HP依存の超特殊能力は生命力110の状態で計算しています。'),'skill rankings use the same life reference');
  assert(!html.includes('HP1925'));
  assert(!html.includes('referenceHpNote'));assert(!html.includes('skillReferenceHpNote'));
  assert(load(undefined,false).elements.rankingRoot.innerHTML.includes('読み込めませんでした'));
@@ -51,7 +51,7 @@ test('HP-based rankings consistently use life-110 and avoid raw HP values',()=>{
 test('ranking notes use the renamed section and do not describe the expanded elemental attack',()=>{
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
  assert.equal((html.match(/<h2>注記<\/h2>/g)||[]).length,2);
- assert(html.includes('基本能力は各ジョブ系統で取得可能な上限まで掲載しています（未確認区間を除く）。'));
+ assert(!html.includes('基本能力は各ジョブ系統で取得可能な上限まで掲載しています（未確認区間を除く）。'));
  assert(!html.includes('～攻撃は火攻撃、風攻撃、水攻撃のいずれかを指します。'));
  const basicNotes=html.split('<section class="notes">')[1]?.split('</section>')[0]||'';
  assert(!basicNotes.includes('コツLv0で比較しています'));
@@ -110,7 +110,7 @@ test('target-specific fractional scores are preserved in rankings',()=>{
 
 test('both ranking note blocks use the requested resistance wording',()=>{
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
- assert(html.includes('耐性に影響する特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。'));
+ assert(html.includes('耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。'));
  assert(html.includes('id="skillRankNoteSingle"')&&html.includes('id="skillRankNoteTotal"'),'skill notes switch by display mode');
  assert(!html.includes('重戦士のジョブ固有耐性を含めず'));
  assert(!html.includes('重戦士の固有耐性や他の耐性系能力'));
@@ -256,4 +256,10 @@ test('heavy warrior defaults use the same compressed tenth-rounded resistance de
  assert.equal(D.rankingSpecialResistanceAdjustment('剣士','がむしゃら'),0);
  assert.equal(D.rankingSuperResistanceAdjustment('重戦士','対魔の盾',0),-7);
  assert.equal(D.rankingSuperResistanceAdjustment('重戦士','対魔の盾',1),-7);
+});
+
+test('basic notes follow selected family and only heavy warrior mentions innate resistance',()=>{
+ const {c,tabs,elements}=load();
+ const expected={'剣士系統':110,'重戦士系統':120,'弓使い系統':110,'魔法使い系統':95,'僧侶系統':110,'魔闘士系統':120};
+ for(const tab of tabs){tab.click();const g=tab.dataset.group;assert.equal(elements.basicHpNote.textContent,'HP依存の特殊能力は生命力'+expected[g]+'の状態で計算しています。');assert.equal(elements.basicResistanceNote.textContent,g==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理・魔法攻撃耐性各2%）を含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。");}
 });

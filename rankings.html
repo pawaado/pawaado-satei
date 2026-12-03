@@ -174,10 +174,9 @@
     <section class="notes">
       <h2>注記</h2>
       <ul>
-        <li>基本能力は各ジョブ系統で取得可能な上限まで掲載しています（未確認区間を除く）。</li>
         <li>基本能力の小数点以下の査定が不明であることなどから、実際の査定効率と異なる可能性があります。</li>
-        <li>HP依存の特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。</li>
-        <li>耐性に影響する特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
+        <li id="basicHpNote">HP依存の特殊能力は生命力110の状態で計算しています。</li>
+        <li id="basicResistanceNote">耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
         <li>査定が0の特殊能力は掲載していません。</li>
       </ul>
     </section>
@@ -203,15 +202,15 @@
         <div id="skillRankNoteSingle">
           <ul>
             <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
-            <li>HP依存の超特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。</li>
-            <li>耐性に影響する超特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
+            <li id="skillHpNoteSingle">HP依存の超特殊能力は生命力110の状態で計算しています。</li>
+            <li id="skillResistanceNoteSingle">耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
           </ul>
         </div>
         <div id="skillRankNoteTotal" hidden>
           <ul>
             <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
-            <li>HP依存の超特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。</li>
-            <li>耐性に影響する超特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
+            <li id="skillHpNoteTotal">HP依存の超特殊能力は生命力110の状態で計算しています。</li>
+            <li id="skillResistanceNoteTotal">耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
             <li>下位能力込みと記載した超特殊能力は下位の特殊能力（コツなし）を含めて計算しています。</li>
           </ul>
         </div>
@@ -433,6 +432,10 @@
       }
       html+='</tbody></table>';
       root.innerHTML=html;
+      const hpNote=document.getElementById('basicHpNote');
+      const resistanceNote=document.getElementById('basicResistanceNote');
+      if(hpNote)hpNote.textContent='HP依存の特殊能力は生命力'+D.rankingLifeByFamily[group]+'の状態で計算しています。';
+      if(resistanceNote)resistanceNote.textContent=group==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理・魔法攻撃耐性各2%）を含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。";
       tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.group===group)));
       window.scrollTo({top:0,behavior:'auto'});
     }
@@ -440,6 +443,6 @@
     render('剣士系統');
   })();
   </script>
-  <script src="skill_rankings.js?v=20261203-family-hp-reference"></script>
+  <script src="skill_rankings.js?v=20261203-family-notes"></script>
 </body>
 </html>
