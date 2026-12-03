@@ -254,7 +254,7 @@
       {name:'耐久力',academyIndex:6,cost:'staminaCost',score:'staminaScore'},
       {name:'精神力',academyIndex:7,cost:'mentalCost',score:'mentalScore'}
     ];
-    const baseCuts=[1,10,20,30,40,50,60,70,80,90,95,100,110,120];
+    const baseCuts=[1,10,20,30,40,50,60,70,80,90,95,100,110,120,130,140,150];
     function rangeOf(label){
       const m=String(label||'').match(/(\d+)→(\d+)/);
       return m?{a:Number(m[1]),b:Number(m[2])}:null;
@@ -334,9 +334,6 @@
         for(let n=1;n<abilityMax;n++){if(!costStep(def.name,costTable,n)||scoreStep(scoreTable,n)==null)break;max=n+1;}
         if(max<=1) continue;
         const cuts=baseCuts.filter(v=>v<=max);
-        // 130の節目：物理職パワーと魔法職の器用さだけ区間を分ける。
-        if(def.name==='パワー'&&group==='物理職'){if(max>=130)cuts.push(130);if(max>=140)cuts.push(140);}
-        if(def.name==='器用さ'&&group==='魔法職'&&max>=130) cuts.push(130);
         if(cuts[0]!==1) cuts.unshift(1);
         if(cuts[cuts.length-1]!==max) cuts.push(max);
         for(let i=0;i<cuts.length-1;i++){

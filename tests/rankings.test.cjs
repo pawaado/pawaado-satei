@@ -219,3 +219,20 @@ test('Power ranking respects each job-group maximum and keeps 140–145 as one r
   if(group==='物理職'){const r=rows.find(x=>x.ability==='パワー 140→145');assert(r);assert.equal(r.score,580);assert.equal(r.exp,1450);}
  }
 });
+
+ test('Aqua Barrel expands every basic ability ranking to the verified group maximum',()=>{
+ const {c}=load();
+ const maxima={'物理職':[120,145,80,140,115,115],'魔法職':[120,90,125,140,105,105],'僧侶':[120,80,125,105,110,105]};
+ const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
+ for(const [group,limits] of Object.entries(maxima)){
+  const rows=c.audit.basicItems(group);
+  names.forEach((name,i)=>{
+   const intervals=rows.filter(r=>r.ability.startsWith(name+' ')).map(r=>r.ability.slice(name.length+1).split('→').map(Number));
+   assert.equal(Math.max(...intervals.map(x=>x[1])),limits[i],group+' '+name);
+   for(const [from,to] of intervals){assert(to-from<=10,group+' '+name+' '+from+'→'+to);assert(to<=limits[i]);}
+   assert.equal(intervals.reduce((n,[a,b])=>n+b-a,0),limits[i]-1,group+' '+name+' continuous coverage');
+  });
+ }
+ const physical=c.audit.basicItems('物理職');
+ for(const label of ['器用さ 120→130','器用さ 130→140','魔力 70→80','パワー 140→145'])assert(physical.some(r=>r.ability===label),label);
+ });
