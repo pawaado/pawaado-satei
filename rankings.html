@@ -216,7 +216,7 @@
     </div>
   </main>
 
-  <script src="data.js?v=20261203-physical-magic-80"></script>
+  <script src="data.js?v=20261203-aquabarrel"></script>
   <script src="skill_master.js?v=20261203-fortune-all-jobs-2"></script>
   <script>
   (()=>{
@@ -328,11 +328,14 @@
       for(const def of abilityDefs){
         const abilityMax=Number(maxes[def.name]||0);
         // どの能力も各系統の全アカデミー・全ジョブの最大上限まで掲載する。
-        const max=abilityMax;
+        let max=1;
+        const costTable=D[def.cost],scoreTable=D[def.scoreByGroup?def.scoreByGroup(group):def.score];
+        // 学院上限と実測済みの査定・費用上限を区別する。未実測区間は掲載しない。
+        for(let n=1;n<abilityMax;n++){if(!costStep(def.name,costTable,n)||scoreStep(scoreTable,n)==null)break;max=n+1;}
         if(max<=1) continue;
         const cuts=baseCuts.filter(v=>v<=max);
         // 130の節目：物理職パワーと魔法職の器用さだけ区間を分ける。
-        if(def.name==='パワー'&&group==='物理職'&&max>=130) cuts.push(130);
+        if(def.name==='パワー'&&group==='物理職'){if(max>=130)cuts.push(130);if(max>=140)cuts.push(140);}
         if(def.name==='器用さ'&&group==='魔法職'&&max>=130) cuts.push(130);
         if(cuts[0]!==1) cuts.unshift(1);
         if(cuts[cuts.length-1]!==max) cuts.push(max);

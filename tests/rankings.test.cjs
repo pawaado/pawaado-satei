@@ -159,12 +159,13 @@ test('efficiency column headers stay on one line in both ranking views without c
  assert(css.includes('#skillRankingRoot td.skill-rank-eff{font-size:12px;font-weight:800}'));
 });
 
-test('physical power 110–135 rankings use five verified steps grouped as three rows',()=>{
+test('physical power 110–145 rankings use verified steps grouped at milestones',()=>{
  const {c,tabs,elements}=load();
  const expected=[
   ['パワー 110→120',1183,2100],
   ['パワー 120→130',1183,2500],
-  ['パワー 130→135',580,1250]
+  ['パワー 130→140',1183,2500],
+  ['パワー 140→145',580,1450]
  ];
  const rows=c.audit.allItems('物理職');
  for(const [name,score,exp] of expected){
@@ -183,7 +184,9 @@ test('physical power 110–135 rankings use five verified steps grouped as three
   [119,120,[120,20,70,0,0],139],
   [120,129,[1278,225,747,0,0],1044],
   [129,130,[142,25,83,0,0],139],
-  [130,135,[710,125,415,0,0],580]
+  [130,139,[1278,225,747,0,0],1044],
+  [139,140,[142,25,83,0,0],139],
+  [140,145,[825,145,480,0,0],580]
  ]){
   const actual=[0,0,0,0,0];let gained=0;
   for(let n=from;n<to;n++){
@@ -196,3 +199,12 @@ test('physical power 110–135 rankings use five verified steps grouped as three
   assert(Math.abs(gained-score)<1e-9,from+'→'+to+' appraisal');
  }
 });
+
+ test('Aqua Barrel caps are independent of verified score coverage',()=>{
+ const {c}=load(),D=c.PAWAADO_DATA;
+ const rows=D.academies.filter(r=>r[0]==='アクアバレルアカデミー').map(r=>Array.from(r.slice(1)));
+ assert.deepEqual(JSON.parse(JSON.stringify(rows)),[["弓使い",110,145,80,140,95,105],["僧侶",130,80,145,105,110,105],["魔闘士",120,80,145,130,100,100],["オーブストライカー",125,80,155,155,105,105]]);
+ assert(c.audit.basicItems('物理職').some(r=>r.ability==='パワー 140→145'));
+ assert(c.audit.basicItems('魔法職').some(r=>r.ability==='魔力 120→125'));
+ assert(!c.audit.basicItems('魔法職').some(r=>r.ability==='魔力 125→155'));
+ });

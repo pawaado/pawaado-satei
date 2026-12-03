@@ -2,6 +2,11 @@
 // 査定・必要経験点・能力上限・取得条件の数値は原則この data.js に集約。
 window.PAWAADO_DATA = {
   "academies": [
+    // アクアバレル：シナリオ強化20/20の実画像（2026-12-03）。上限だけの未実測区間は査定・費用を補完しない。
+    ["アクアバレルアカデミー","弓使い",110,145,80,140,95,105],
+    ["アクアバレルアカデミー","僧侶",130,80,145,105,110,105],
+    ["アクアバレルアカデミー","魔闘士",120,80,145,130,100,100],
+    ["アクアバレルアカデミー","オーブストライカー",125,80,155,155,105,105],
     // ブートレインの双剣士は独立ジョブとして登録。
     [
       "ブートレインアカデミー",
@@ -1007,13 +1012,14 @@ window.PAWAADO_DATA = {
       0
     ],
     [
-      "120→135",
+      "120→140",
       142,
       25,
       83,
       0,
       0
-    ]
+    ],
+    ["140→145",165,29,96,0,0]
   ],
   "powerPhysicalScore": [
     [
@@ -1147,10 +1153,12 @@ window.PAWAADO_DATA = {
       139
     ],
     [
-      "130→135",
-      580,
+      "130→139",
+      1044,
       116
-    ]
+    ],
+    ["139→140",139,139],
+    ["140→145",580,116]
   ],
   "powerMagicScore": [
     [
@@ -4458,7 +4466,7 @@ window.PAWAADO_DATA = {
     "academies": [
       {
         "name": "ブートレインアカデミー",
-        "newest": true,
+        "newest": false,
         "dualAttack": {
           "internalJob": "双剣士",
           "displayJob": "双剣士",
@@ -4592,10 +4600,17 @@ window.PAWAADO_DATA = {
           }
         }
       }
+      ,{"name":"アクアバレルアカデミー","newest":true}
     ]
   }
 };
 
+
+// 同じ派生ジョブは既存の通常攻撃マスターを共有する。
+{
+  const masters=window.PAWAADO_DATA.academyMaster.academies;
+  masters.find(a=>a.name==='アクアバレルアカデミー').dualAttack=masters.find(a=>a.name==='カジナイトアカデミー').dualAttack;
+}
 
 // Canonical resistance scoring/effect rules shared by the resistance worker and rankings.
 

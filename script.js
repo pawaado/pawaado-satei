@@ -41,6 +41,7 @@ function skillDisplayName(name){
 const DEFAULT_EXP_LIMIT=1000;
 const BOOTRAIN_EXP_LIMITS={筋力:1300,敏捷:1200,技術:1400,知力:1300,精神:1200};
 function expLimit(name){
+  if(academy?.value==='アクアバレルアカデミー')return 2000;
   return academy?.value==='ブートレインアカデミー'
     ? Number(BOOTRAIN_EXP_LIMITS[name]||DEFAULT_EXP_LIMIT)
     : DEFAULT_EXP_LIMIT;
@@ -997,7 +998,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261203-physical-magic-80');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261203-aquabarrel');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
@@ -1901,7 +1902,7 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(!jobsByAcademy[data.academy]?.includes(data.job)) throw new Error('アカデミーとジョブを確認してください。');
 
   const row=D.academies.find(r=>r[0]===data.academy&&r[1]===data.job);
-  const max=data.academy==='ブートレインアカデミー'?BOOTRAIN_EXP_LIMITS:Object.fromEntries(expNames.map(n=>[n,1000]));
+  const max=data.academy==='ブートレインアカデミー'?BOOTRAIN_EXP_LIMITS:Object.fromEntries(expNames.map(n=>[n,data.academy==='アクアバレルアカデミー'?2000:DEFAULT_EXP_LIMIT]));
   const warnings=Array.isArray(data.warnings)?data.warnings:(data.warnings=[]);
   const addWarning=message=>{if(message&&!warnings.includes(message))warnings.push(message);};
 

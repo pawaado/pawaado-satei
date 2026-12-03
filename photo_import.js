@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const D=window.PAWAADO_DATA;
-  const PHOTO_IMPORT_BUILD='20261031-orb-normal-attack-lv1';
+  const PHOTO_IMPORT_BUILD='20261203-aquabarrel';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -13,7 +13,7 @@
   const NORMAL_ATTACK_BY_JOB={'双剣士':DUAL_NORMAL_ATTACK,'オーブストライカー':ORB_NORMAL_ATTACK};
   // 金色セルだが査定入力には使わない超特殊能力。画像比較では識別して誤認を防ぐ。
   const IGNORED_SUPER_IMAGE_NAMES=new Set(['剛力','魔力増強','魔力探求','魔力開眼','魔族キラー']);
-  const REFERENCES=[['パワフルアカデミー','powerful'],['タテレスキュアアカデミー','tateless'],['カジナイトアカデミー','kaji'],['ブートレインアカデミー','bootrain']];
+  const REFERENCES=[['パワフルアカデミー','powerful'],['タテレスキュアアカデミー','tateless'],['カジナイトアカデミー','kaji'],['ブートレインアカデミー','bootrain'],['アクアバレルアカデミー','aquabarrel']];
   // 能力データ画面：キャラ右上のジョブ固有アイコンを読む。
   // 2026-10-02提供実画像（重戦士→剣士→弓使い→魔法使い→僧侶→魔闘士→双剣士）から切り出した固定テンプレート。
   const DATA_JOB_ICON_RECT=[600,181,38,38];
@@ -890,6 +890,12 @@
     c.getContext('2d').drawImage(image,...r,0,0,c.width,c.height);
     return c;
   }
+  // IMG_2701 実画像：命脈の環、2段目2列目の文字形状（64×10、輝度100未満）。
+  HYBRID_ABILITY_MASKS['命脈の環']=[
+    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOH+AB/gAAAD+f4/P+AAAAf9/n+b4AAAAgH+bZ/gAAAD+f5tn+AAAALp/nmf4ACAA/n6f7/gAI=',
+    'AAAAAAAAAAAAAAAAAAAAAADh/gAf4AAAA/n+Pz/gAAAH/f5/m+AAAAIB/m2f4AAAA/n+bZ/gAAAC6f55n+AAgAP5+n+/4ACAA/nrNxdgAI=',
+    'AAAAAAAAAAAAA4f4AH+AAAAP5/j8/4AAAB/3+f5vgAAACAf5tn+AAAAP5/m2f4AAAAun+eZ/gAIAD+fp/v+AAgAP56zcXYACAAAAAAAAAAI='
+  ];
   function inkMask(image,rect,blockX,blockY,threshold=100){
     const c=canonicalCrop(image,rect),ctx=c.getContext('2d'),data=ctx.getImageData(0,0,c.width,c.height).data;
     const outW=Math.floor(c.width/blockX),outH=Math.floor(c.height/blockY),out=new Uint8Array(outW*outH);
