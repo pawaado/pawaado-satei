@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261203-family-resistance', './skill_master.js?v=20261203-family-resistance');
+importScripts('./data.js?v=20261203-family-hp-reference', './skill_master.js?v=20261203-family-hp-reference');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};

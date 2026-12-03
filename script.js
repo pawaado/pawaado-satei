@@ -998,7 +998,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261203-family-resistance');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261203-family-hp-reference');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){

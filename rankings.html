@@ -176,7 +176,7 @@
       <ul>
         <li>基本能力は各ジョブ系統で取得可能な上限まで掲載しています（未確認区間を除く）。</li>
         <li>基本能力の小数点以下の査定が不明であることなどから、実際の査定効率と異なる可能性があります。</li>
-        <li>HP依存の特殊能力は生命力110の状態で計算しています。</li>
+        <li>HP依存の特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。</li>
         <li>耐性に影響する特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
         <li>査定が0の特殊能力は掲載していません。</li>
       </ul>
@@ -203,14 +203,14 @@
         <div id="skillRankNoteSingle">
           <ul>
             <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
-            <li>HP依存の超特殊能力は生命力110の状態で計算しています。</li>
+            <li>HP依存の超特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。</li>
             <li>耐性に影響する超特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
           </ul>
         </div>
         <div id="skillRankNoteTotal" hidden>
           <ul>
             <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
-            <li>HP依存の超特殊能力は生命力110の状態で計算しています。</li>
+            <li>HP依存の超特殊能力は剣士・弓使い・僧侶系統は生命力110、重戦士・魔闘士系統は120、魔法使い系統は95の状態で計算しています。</li>
             <li>耐性に影響する超特殊能力はジョブ固有の初期耐性のみを含め、他の耐性に影響するものを除いた状態で計算しています。</li>
             <li>下位能力込みと記載した超特殊能力は下位の特殊能力（コツなし）を含めて計算しています。</li>
           </ul>
@@ -219,8 +219,8 @@
     </div>
   </main>
 
-  <script src="data.js?v=20261203-family-resistance"></script>
-  <script src="skill_master.js?v=20261203-family-resistance"></script>
+  <script src="data.js?v=20261203-family-hp-reference"></script>
+  <script src="skill_master.js?v=20261203-family-hp-reference"></script>
   <script>
   (()=>{
     const D=window.PAWAADO_DATA;
@@ -279,7 +279,7 @@
       }
       return hp;
     }
-    const referenceHp=hpAtLife(110);
+    const referenceHp=group=>D.rankingHpForFamily(group);
 
     function maximaFor(group){
       const jobs=groupDefs[group].jobs;
@@ -365,7 +365,7 @@
       for(const row of D.special||[]){
         const name=String(row[1]||'');
         if((D.academyMaster?.academies||[]).some(a=>a.dualAttack?.skillName===name)) continue;
-        const score=specialScore(row,group,referenceHp);
+        const score=specialScore(row,group,referenceHp(group));
         if(score===0) continue;
         const exp=[3,4,5,6,7].reduce((s,i)=>s+Number(row[i]||0),0);
         if(exp<=0) continue;
@@ -440,6 +440,6 @@
     render('剣士系統');
   })();
   </script>
-  <script src="skill_rankings.js?v=20261203-family-resistance"></script>
+  <script src="skill_rankings.js?v=20261203-family-hp-reference"></script>
 </body>
 </html>

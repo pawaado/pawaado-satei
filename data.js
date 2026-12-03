@@ -5072,3 +5072,10 @@ window.PAWAADO_DATA.rankingSuperResistanceAdjustment=function(job,name,index){
   }
   return this.rankingResistanceAdjustment(job,steps);
 };
+
+// ランキング専用HP比較基準。僧侶は生命力130の査定データ確認・ユーザー指定まで110を維持。
+window.PAWAADO_DATA.rankingLifeByFamily={"剣士系統":110,"重戦士系統":120,"弓使い系統":110,"魔法使い系統":95,"僧侶系統":110,"魔闘士系統":120};
+window.PAWAADO_DATA.rankingHpForFamily=function(family){
+  const life=this.rankingLifeByFamily[family]??110;
+  return Number(this.hp.find(row=>Number(row[0])===life)?.[1]||0);
+};

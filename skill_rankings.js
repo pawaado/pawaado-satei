@@ -23,8 +23,7 @@
   );
   const physicalJobs=new Set(['剣士','双剣士','重戦士','弓使い']);
   const superRules=window.PAWAADO_DATA?.superScoreRules||{};
-  const hpRows=window.PAWAADO_DATA?.hp||[];
-  const referenceHp=hpRows.reduce((hp,row)=>Number(row[0])<=110?Number(row[1]||0):hp,0);
+  const referenceHp=job=>D.rankingHpForFamily(D.jobFamilyByJob[job]);
   let currentGroup='剣士系統';
   let currentLevelMode='single';
   const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,11 +45,12 @@
   const visibleEfficiency=n=>Math.round(n*1000);
 
   function hpScore(skill,job,index){
+    const hp=referenceHp(job);
     const rates=superRules[skill.name]?.hpRates;
-    if(!Array.isArray(rates)||referenceHp<=0)return null;
+    if(!Array.isArray(rates)||hp<=0)return null;
     const now=Number(rates[index]),prior=index?Number(rates[index-1]):0;
     if(!Number.isFinite(now)||!Number.isFinite(prior))return null;
-    let score=referenceHp*(now-prior);
+    let score=hp*(now-prior);
     if(skill.name==='命脈の環'){
       const effect=skill.levels[index].effect||{}, previous=index?skill.levels[index-1].effect||{}:{};
       score+=(Number(effect.与ダメージ倍率||0)-Number(previous.与ダメージ倍率||0))*45;
@@ -125,12 +125,13 @@
     return required.every(visit)?ordered:null;
   }
   function lowerScore(row,job){
+    const hp=referenceHp(job);
     const type=job==='僧侶'?2:physicalJobs.has(job)?0:1;
     const score=row[8+type];
     if(typeof score==='number'&&Number.isFinite(score))return score+D.rankingSpecialResistanceAdjustment(job,row[1]);
-    if(score==='HP依存'&&referenceHp>0){
+    if(score==='HP依存'&&hp>0){
       const rate=Number(row[11]),fixed=Number(row[12+type]||0);
-      return Number.isFinite(rate)&&Number.isFinite(fixed)?referenceHp*rate+fixed:null;
+      return Number.isFinite(rate)&&Number.isFinite(fixed)?hp*rate+fixed:null;
     }
     return null;
   }
