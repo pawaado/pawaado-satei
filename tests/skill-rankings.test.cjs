@@ -202,7 +202,7 @@ test('no registered skill costs require a reverse estimate',()=>{
 
 test('family HP references drive all five HP-dependent supers and lower-included totals',()=>{
  const {context:c}=load(),D=c.PAWAADO_DATA,A=c.hpAudit;
- for(const [job,hp] of Object.entries({'剣士':3605,'双剣士':3605,'重戦士':4540,'弓使い':3605,'魔法使い':2273,'僧侶':3605,'魔闘士':4540,'オーブストライカー':4540}))assert.equal(A.referenceHp(job),hp);
+ for(const [job,hp] of Object.entries({'剣士':3605,'双剣士':3605,'重戦士':4540,'弓使い':3605,'魔法使い':2273,'僧侶':5475,'魔闘士':4540,'オーブストライカー':4540}))assert.equal(A.referenceHp(job),hp);
  const supers=D.skillRankings.skills.filter(s=>s.hp);
  assert.deepEqual(Array.from(supers,s=>s.name).sort(),['命脈の環','タフネス','そよかぜの加護','大真面目','鉄壁の盾'].sort());
  for(const skill of supers)for(const job of Object.keys(D.jobFamilyByJob).filter(j=>D.skillJobEligible(skill,j))){

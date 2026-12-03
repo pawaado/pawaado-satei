@@ -39,8 +39,8 @@ test('resistance-impact markers are derived from canonical data rules',()=>{
   for(const name of ['免疫強化','意志','ガッツ','生命管理'])assert(!expected.has(name),name+' must have fixed appraisal');
  assert.deepEqual([...c.audit.resistanceImpactSkills].sort(),[...expected].sort());
 });
-test('HP-based rankings consistently use life-110 and avoid raw HP values',()=>{
- const {c}=load();for(const [group,hp] of Object.entries({'剣士系統':3605,'重戦士系統':4540,'弓使い系統':3605,'魔法使い系統':2273,'僧侶系統':3605,'魔闘士系統':4540}))assert.equal(c.audit.referenceHp(group),hp);
+test('HP-based rankings consistently use family life references and avoid raw HP values',()=>{
+ const {c}=load();for(const [group,hp] of Object.entries({'剣士系統':3605,'重戦士系統':4540,'弓使い系統':3605,'魔法使い系統':2273,'僧侶系統':5475,'魔闘士系統':4540}))assert.equal(c.audit.referenceHp(group),hp);
  const html=fs.readFileSync(process.env.RANKINGS_SOURCE||path.join(root,'rankings.html'),'utf8');
  assert(html.includes('HP依存の特殊能力は生命力110の状態で計算しています。'));
  assert(html.includes('HP依存の超特殊能力は生命力110の状態で計算しています。'),'skill rankings use the same life reference');
@@ -222,7 +222,7 @@ test('Power ranking respects each job-group maximum and keeps 140–145 as one r
 
  test('Aqua Barrel expands every basic ability ranking to the verified group maximum',()=>{
  const {c}=load();
- const maxima={'剣士系統':[110,130,70,120,100,95],'重戦士系統':[120,70,66,65,115,115],'弓使い系統':[110,145,80,140,95,105],'魔法使い系統':[95,65,116,105,75,95],'僧侶系統':[120,80,125,105,110,105],'魔闘士系統':[120,90,125,140,105,105]};
+ const maxima={'剣士系統':[110,130,70,120,100,95],'重戦士系統':[120,70,66,65,115,115],'弓使い系統':[110,145,80,140,95,105],'魔法使い系統':[95,65,116,105,75,95],'僧侶系統':[130,80,125,105,110,105],'魔闘士系統':[125,90,125,140,105,105]};
  const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
  for(const [group,limits] of Object.entries(maxima)){
   const rows=c.audit.basicItems(group);
@@ -242,7 +242,7 @@ test('family HP references update each HP-dependent basic skill without changing
  const expected={'忍耐':108.15,'生存本能':180.25,'頑丈な体':180.25,'護身の構え':180.25,'癒やしの心':36.05};
  for(const group of Object.keys(c.audit.groupDefs))for(const [name,score] of Object.entries(expected)){
   const row=c.audit.specialItems(group).find(r=>r.ability===name+' ※HP依存');assert(row,name);
-  assert(Math.abs(row.score-(score*({'剣士系統':3605,'重戦士系統':4540,'弓使い系統':3605,'魔法使い系統':2273,'僧侶系統':3605,'魔闘士系統':4540}[group]/3605)+(group==='僧侶系統'&&name==='癒やしの心'?90:0)))<1e-8,name+' '+group);
+  assert(Math.abs(row.score-(score*({'剣士系統':3605,'重戦士系統':4540,'弓使い系統':3605,'魔法使い系統':2273,'僧侶系統':5475,'魔闘士系統':4540}[group]/3605)+(group==='僧侶系統'&&name==='癒やしの心'?90:0)))<1e-8,name+' '+group);
  }
 });
 
@@ -260,6 +260,13 @@ test('heavy warrior defaults use the same compressed tenth-rounded resistance de
 
 test('basic notes follow selected family and only heavy warrior mentions innate resistance',()=>{
  const {c,tabs,elements}=load();
- const expected={'剣士系統':110,'重戦士系統':120,'弓使い系統':110,'魔法使い系統':95,'僧侶系統':110,'魔闘士系統':120};
+ const expected={'剣士系統':110,'重戦士系統':120,'弓使い系統':110,'魔法使い系統':95,'僧侶系統':130,'魔闘士系統':120};
  for(const tab of tabs){tab.click();const g=tab.dataset.group;assert.equal(elements.basicHpNote.textContent,'HP依存の特殊能力は生命力'+expected[g]+'の状態で計算しています。');assert.equal(elements.basicResistanceNote.textContent,g==='重戦士系統'?"耐性に影響する特殊能力は重戦士の初期耐性（物理、魔法攻撃耐性2%）のみを含め、他の耐性に影響するものを除いた状態で計算しています。":"耐性に影響する特殊能力は他の耐性に影響するものを除いた状態で計算しています。");}
 });
+
+ test('priest life 120 to 130 uses measured HP appraisal and experience',()=>{
+ const {c}=load(),D=c.PAWAADO_DATA;
+ const row=c.audit.basicItems('僧侶系統').find(r=>r.ability==='生命力 120→130');
+ assert(row);assert.equal(row.score,935);assert.equal(row.exp,2600);assert.equal(row.eff,935/2600);
+ for(const [lv,hp] of [[120,4540],[129,5350],[130,5475]])assert.equal(D.hp.find(r=>r[0]===lv)[1],hp);
+ });

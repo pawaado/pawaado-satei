@@ -430,7 +430,10 @@ window.PAWAADO_DATA = {
       0,
       30,
       90
-    ]
+    ],
+    // 僧侶実測：120→129 合計810、129→130 +125。中間値は既存の均等増分ルール。
+    ["120→129",810,90,117,0,0,36,107],
+    ["129→130",125,125,117,0,0,36,107]
   ],
   "hp": [
     [
@@ -912,7 +915,17 @@ window.PAWAADO_DATA = {
     [
       120,
       4540
-    ]
+    ],
+    [121,4630],
+    [122,4720],
+    [123,4810],
+    [124,4900],
+    [125,4990],
+    [126,5080],
+    [127,5170],
+    [128,5260],
+    [129,5350],
+    [130,5475]
   ],
   "powerCost": [
     [
@@ -5073,8 +5086,8 @@ window.PAWAADO_DATA.rankingSuperResistanceAdjustment=function(job,name,index){
   return this.rankingResistanceAdjustment(job,steps);
 };
 
-// ランキング専用HP比較基準。僧侶は生命力130の査定データ確認・ユーザー指定まで110を維持。
-window.PAWAADO_DATA.rankingLifeByFamily={"剣士系統":110,"重戦士系統":120,"弓使い系統":110,"魔法使い系統":95,"僧侶系統":110,"魔闘士系統":120};
+// ランキング専用HP比較基準。僧侶は実測HP5475（生命力130）。
+window.PAWAADO_DATA.rankingLifeByFamily={"剣士系統":110,"重戦士系統":120,"弓使い系統":110,"魔法使い系統":95,"僧侶系統":130,"魔闘士系統":120};
 window.PAWAADO_DATA.rankingHpForFamily=function(family){
   const life=this.rankingLifeByFamily[family]??110;
   return Number(this.hp.find(row=>Number(row[0])===life)?.[1]||0);
