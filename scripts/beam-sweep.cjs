@@ -62,9 +62,10 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
-  if(mode.startsWith('rescue-')){
-    const count=Number(mode.slice(7));
-    text=patchWorker(text,'joint-fixed3800+forecast+branch+resources+memo+stop');
+  if(mode.startsWith('rescue-')||mode.startsWith('lean-rescue-')){
+    const lean=mode.startsWith('lean-');
+    const count=Number(mode.split('-').at(-1));
+    text=patchWorker(text,lean?'joint-fixed3800+forecast+branch+memo':'joint-fixed3800+forecast+branch+resources+memo+stop');
     const precise=patchWorker(read('pawaado_worker.js'),'factor-4');
     const a=precise.indexOf('function mixedProjectedScore(st,exp,actions=null){'),b=precise.indexOf('\nfunction mixedPrune',a);
     const fn=precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
@@ -310,6 +311,17 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_LEAN){
+      const modes=['fixed7600','fixed3800','joint-fixed3800+forecast+branch+resources+memo+stop','joint-fixed3800+forecast+branch+memo+stop','joint-fixed3800+forecast+branch+resources+memo','joint-fixed3800+forecast+branch+memo','lean-rescue-100','lean-rescue-300'];
+      const rows={};
+      for(const mode of modes){
+        const trials=[];for(let i=0;i<3;i++)trials.push(await run('',s,mode));
+        for(const r of trials)assert.deepEqual(r.result,trials[0].result);
+        rows[mode]={ms:median(trials.map(r=>r.ms)),result:trials[0].result};
+        console.log('LEAN_RESULT '+JSON.stringify({id:s.id,mode,...rows[mode]}));
+        fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
+      }return;
+    }
     if(process.env.BEAM_ABLATION){
       const flags=['forecast','branch','resources','memo','stop'];
       const modes=['fixed7600','fixed3800','joint-fixed3800+'+flags.join('+'),...flags.map(f=>'joint-fixed3800+'+flags.filter(x=>x!==f).join('+'))];
