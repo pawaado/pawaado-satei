@@ -10,35 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - case: max-heavy
-            mode: ablation
-          - case: max-magic-warrior
-            mode: ablation
-          - case: max-priest
-            mode: ablation
-          - case: max-priest-high-new
-            mode: ablation
-          - case: cause-heavy-int
-            mode: ablation
-          - case: cause-heavy-balanced
-            mode: ablation
-          - case: cause-heavy-skew-0
-            mode: ablation
-          - case: cause-heavy-skew-1
-            mode: ablation
-          - case: cause-heavy-skew-2
-            mode: ablation
-          - case: cause-heavy-skew-4
-            mode: ablation
-          - case: max-priest
-            mode: factor-3
-          - case: max-priest-high-new
-            mode: rescue-100
-          - case: max-priest-high-new
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-          - case: max-priest
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+        case: [max, max-bow, max-priest, max-magic-warrior, max-swordsman, max-heavy, max-mage, max-dual, max-candidate-new, max-priest-high-new, max-constraint-new, priest-hp, priest-skew-new, cause-heavy-int, cause-heavy-balanced, cause-heavy-skew-0, cause-heavy-skew-1, cause-heavy-skew-2, cause-heavy-skew-4, cause-milestone-before, cause-milestone-after, zero-resource-new, low-exp-new, random-orb-1, random-magic-1, random-priest-1, random-bow-1, owned-hints]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -52,12 +24,11 @@ jobs:
       - run: node scripts/beam-sweep.cjs
         env:
           BEAM_CASE_ID: ${{ matrix.case }}
-          BEAM_SINGLE: ${{ matrix.mode != 'ablation' && matrix.mode || '' }}
-          BEAM_ABLATION: ${{ matrix.mode == 'ablation' && 'yes' || '' }}
+          BEAM_LEAN: 'yes'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: beam-sweep-${{ matrix.case }}-${{ matrix.mode }}
+          name: beam-sweep-${{ matrix.case }}
           path: beam-sweep-result.json
           retention-days: 90
           if-no-files-found: warn
