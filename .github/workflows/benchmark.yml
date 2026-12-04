@@ -33,3 +33,24 @@ jobs:
           path: benchmark-result.json
           retention-days: 90
           if-no-files-found: warn
+
+  single-parallel-benchmark:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/single-parallel-benchmark.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: single-parallel-result
+          path: single-parallel-result.json
+          retention-days: 90
+          if-no-files-found: warn
