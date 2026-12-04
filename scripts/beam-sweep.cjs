@@ -45,6 +45,9 @@ function patchWorker(text,mode){
   for(let i=primary;i<arr.length&&out.size<limit;i++){const st=arr[i],group=st.bits??EMPTY_BITS;if(seen.has(group))continue;seen.add(group);out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
   }
+  if(mode==='adaptive-diversity'){
+    replace("  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){","  // Experimental adaptive width. Rank pressure is measured before any candidate is discarded.\n  // All pruning remains heuristic; this is not a proof of equivalent results.\n  const top=arr[0],total=costSum(exp);\n  const remaining=Math.max(0,1-top.usedCost/Math.max(1,total));\n  const middle=Math.min(arr.length-1,Math.max(0,Math.floor(limit*0.5)-1));\n  const probe=arr[middle];\n  const gap=Math.max(0,top._mixedProjected-probe._mixedProjected);\n  const relativeGap=gap/Math.max(1,Math.abs(top._mixedProjected));\n  // Broad when tightly grouped and when much of the budget remains.\n  const pressure=relativeGap<0.012?1:relativeGap<0.03?0.75:relativeGap<0.06?0.55:0.4;\n  const budgetFloor=remaining>0.55?0.65:remaining>0.3?0.5:remaining>0.15?0.35:0.25;\n  const width=Math.min(limit,Math.max(Math.min(1800,limit),Math.ceil(limit*Math.max(pressure,budgetFloor))));\n  const out=new Map();\n  const primary=Math.floor(width*0.8),seen=new Set();\n  // Diversity uses acquired skills, basic levels bucketed by 10, and residual resource shape.\n  function group(st){\n    let scarce=0;\n    for(let i=1;i<5;i++)if(exp[i]-st.cost[i]<exp[scarce]-st.cost[scarce])scarce=i;\n    return bitsKey(st.bits??EMPTY_BITS)+'|'+st.levels.map(v=>Math.floor(v/10)).join('.')+'|'+scarce+'|'+(st.candidateBits||0n).toString(36);\n  }\n  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(group(st));}\n  for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=group(st);if(seen.has(g))continue;seen.add(g);out.set(mixedStateKey(st),st);}\n  for(let i=0;i<arr.length&&out.size<width;i++){");
+  }
   return text;
 }
 async function run(ref,scenario,mode='baseline'){
@@ -76,7 +79,7 @@ const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)
 async function main(){
   const report={commit:git('rev-parse','HEAD'),date:new Date().toISOString(),node:process.version,warning:'Experimental beam width reductions are not equivalent to the original search. No production changes.',cases:[],summary:{}};
   for(const s of cases){
-    const modes=['baseline','3800','adaptive','diversity','2000'];
+    const modes=['baseline','3800','adaptive','diversity','2000','adaptive-diversity'];
     const trials=s.id==='max'?3:1;
     const results={};
     for(const mode of modes){
