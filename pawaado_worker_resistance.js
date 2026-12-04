@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261204-mask-perf2',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261204-resistance-cache',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
@@ -24,6 +24,7 @@ const RESISTANCE_ADDITIVE_TYPES=new Set(RESISTANCE_RULES.additiveTypes||[]);
 const RESISTANCE_PAIR_SOURCES=RESISTANCE_RULES.pairSources||[];
 const RESISTANCE_DIRECT_EFFECTS=RESISTANCE_RULES.directEffects||{};
 const resistanceScoreCache=new Map();
+const simpleResistanceDeltaCache=new Map();
 const staticResistanceScoreCache=new Map();
 let resistanceRelevantMaskCache=null;
 // data.jsの査定から単独取得時の耐性部分だけを外し、実際の耐性増減分に差し替える。
@@ -180,6 +181,26 @@ function staticResistanceScoreForItems(items,relevantBits=null){
   staticResistanceScoreCache.set(cacheKey,total);
   return total;
 }
+function simpleResistanceContext(active){
+  const bits=active&resistanceRelevantMask();
+  let ctx=simpleResistanceDeltaCache.get(bits);
+  if(ctx===undefined){
+    // Bounded cache; eviction can only require recomputation, never alter scores.
+    if(simpleResistanceDeltaCache.size>=4096)simpleResistanceDeltaCache.clear();
+    ctx={bits,base:undefined,deltas:new Map()};
+    simpleResistanceDeltaCache.set(bits,ctx);
+  }
+  return ctx;
+}
+function simpleResistanceDelta(ctx,opBits){
+  let delta=ctx.deltas.get(opBits);
+  if(delta===undefined){
+    if(ctx.base===undefined)ctx.base=resistanceScoreForBits(ctx.bits);
+    delta=resistanceScoreForBits(ctx.bits|opBits)-ctx.base;
+    ctx.deltas.set(opBits,delta);
+  }
+  return delta;
+}
 function dynamicSpecialGainForBits(beforeBits,opBits,items,staticScore,candidateBits=0n,candidateLevels={}){
   const relevantMask=resistanceRelevantMask();
   const opRelevant=(opBits??EMPTY_BITS)&relevantMask;
@@ -222,8 +243,33 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
 
     source=replaceOnce(
       source,
+`    t.requiredMask=t.mode===2?t.lowerBit:EMPTY_BITS;`,
+`    t.requiredMask=t.mode===2?t.lowerBit:EMPTY_BITS;
+    t.resistanceBits=(op.bits??specialItemsBits(op.items))&resistanceRelevantMask();
+    if(t.resistanceBits!==EMPTY_BITS)t.nominalResistance=staticResistanceScoreForItems(op.items,t.resistanceBits);`,
+      'precompute resistance metadata'
+    );
+    source=replaceOnce(
+      source,
+`  const active=st.bits??EMPTY_BITS;
+  const r0=exp[0]-st.cost[0]`,
+`  const active=st.bits??EMPTY_BITS;
+  let simpleCtx=null;
+  const r0=exp[0]-st.cost[0]`,
+      'resistance context per state'
+    );
+    source=replaceOnce(
+      source,
 `    out.push(op0);`,
-`    const gain=dynamicSpecialGainForBits(st.bits??EMPTY_BITS,opBits,op0.items,Number(op0.score||0),st.candidateBits||0n,st.candidateLevels||{});
+`    let gain=op0.gain;
+    if(t.resistanceBits!==EMPTY_BITS){
+      if(workerSkillCandidates.length===0){
+        if(simpleCtx===null)simpleCtx=simpleResistanceContext(active);
+        gain=(Number(op0.score||0)-t.nominalResistance)+simpleResistanceDelta(simpleCtx,t.resistanceBits);
+      }else{
+        gain=dynamicSpecialGainForBits(active,opBits,op0.items,Number(op0.score||0),st.candidateBits||0n,st.candidateLevels||{});
+      }
+    }
     if(gain<=0) continue;
     out.push(gain===op0.gain?op0:{...op0,gain,score:gain,efficiency:gain/Math.max(1,op0.costSum)});`,
       'dynamic special gain v2'
@@ -237,6 +283,7 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
 `  if(configChanged){
     workerExtraResistances=normalizeExtraResistances(payload.extraResistances||[]);
     resistanceScoreCache.clear();
+    simpleResistanceDeltaCache.clear();
 `,
       'worker payload resistance input'
     );
