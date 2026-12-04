@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261204-compact-state',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261204-candidate-fast',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
@@ -145,11 +145,12 @@ function aggregateResistancePercent(type,sources){
   for(const value of sources.values()) remaining*=1-Number(value)/100;
   return (1-remaining)*100;
 }
+let hasResistanceCandidates=false;
 function resistanceScoreForBits(bits,candidateBits=0n,candidateLevels={}){
   // 候補技の取得Lvが変化したときも耐性圧縮を再計算する。
   const relevant=(bits??EMPTY_BITS)&resistanceRelevantMask();
   // With no acquired candidate skill, no candidate levels can affect the resistance.
-  const cacheKey=workerSkillCandidates.length===0?relevant:
+  const cacheKey=!hasResistanceCandidates?relevant:
     relevant.toString(36)+':'+(candidateBits||0n).toString(36)+':'+
     Object.entries(candidateLevels).map(([k,v])=>k+'-'+v).join('.');
   const cached=resistanceScoreCache.get(cacheKey);
@@ -265,7 +266,7 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
       if(op0.gain>0)out.push(op0);
       continue;
     }
-    if(workerSkillCandidates.length===0){
+    if(!hasResistanceCandidates){
       if(simpleCtx===null)simpleCtx=simpleResistanceContext(active);
       let resolved=simpleCtx.actions.get(op0);
       if(resolved===undefined){
@@ -295,6 +296,8 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
       'worker payload resistance input'
     );
 
+    source=replaceOnce(source,`    workerSkillCandidates=normalizeSkillCandidates(candidateRows,skillRules.filter(rule=>rule.mode==='forbidden'));`,`    workerSkillCandidates=normalizeSkillCandidates(candidateRows,skillRules.filter(rule=>rule.mode==='forbidden'));
+    hasResistanceCandidates=workerSkillCandidates.some(entry=>!!entry.def.resistance);`,'detect actual resistance candidates');
     (0,eval)(source+'\n//# sourceURL=pawaado_worker.resistance-v2-patched.js');
     const handler=self.onmessage;
     for(const event of queued.splice(0)){

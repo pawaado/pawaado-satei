@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261204-candidate-fast', './skill_master.js?v=20261204-candidate-fast');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -103,7 +103,8 @@ function workerCandidateAction(st,entry,exp){
     costs=addCost(costs,op.cost);extraScore+=Number(op.score||0);
     items.push(...op.items);
   }
-  if((requiredBits&workerExcludedSpecialBits)!==0n||(requiredBits&conflictBitsFor(st.bits??0n))!==0n)return null;
+  if(requiredBits!==0n&&((requiredBits&workerExcludedSpecialBits)!==0n||(requiredBits&conflictBitsFor(st.bits??0n))!==0n))return null;
+  if(!leq(addCost(st.cost,costs),exp))return null;
   gain+=extraScore;
   if(typeof dynamicCandidateSkillGain==='function')
     gain+=dynamicCandidateSkillGain(st.bits||0n,st.candidateBits||0n,requiredBits,entry,items,st.candidateLevels||{});
@@ -115,7 +116,6 @@ function workerCandidateAction(st,entry,exp){
       ? currentHpForLife(lifeAfter)*(rate-priorRate)
       : (currentHpForLife(lifeAfter)-currentHpForLife(90))*(rate-priorRate);
   }
-  if(!leq(addCost(st.cost,costs),exp))return null;
   items.push({type:'candidate',name:entry.name,level:entry.level,hint:entry.hint});
   const cs=costSum(costs);
   return {kind:'candidate',name:entry.name,cost:costs,costSum:cs,gain,score:gain,
