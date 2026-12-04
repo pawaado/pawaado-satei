@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261204-resistance-cache',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261204-eligible-cache',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
@@ -260,7 +260,7 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
     );
     source=replaceOnce(
       source,
-`    out.push(op0);`,
+`    const resolved=op0;`,
 `    let gain=op0.gain;
     if(t.resistanceBits!==EMPTY_BITS){
       if(workerSkillCandidates.length===0){
@@ -271,7 +271,7 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
       }
     }
     if(gain<=0) continue;
-    out.push(gain===op0.gain?op0:{...op0,gain,score:gain,efficiency:gain/Math.max(1,op0.costSum)});`,
+    const resolved=gain===op0.gain?op0:{...op0,gain,score:gain,efficiency:gain/Math.max(1,op0.costSum)};`,
       'dynamic special gain v2'
     );
 

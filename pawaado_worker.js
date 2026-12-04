@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-resistance-cache', './skill_master.js?v=20261204-resistance-cache');
+importScripts('./data.js?v=20261204-eligible-cache', './skill_master.js?v=20261204-eligible-cache');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -526,6 +526,7 @@ function clearMixedSearchCaches(){
   mixedHpDeltaCache.clear();
   mixedSpecialTemplateCache.clear();
   mixedHpSpecialTemplateCache.clear();
+  specialEligibleCache.clear();
   mixedLimitsCache=null;
 }
 
@@ -780,21 +781,40 @@ function mixedSpecialTemplatesAtHp(hp){
   return templates;
 }
 
+const specialEligibleCache=new Map();
 function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
   const out=[];
   const active=st.bits??EMPTY_BITS;
   const r0=exp[0]-st.cost[0],r1=exp[1]-st.cost[1],r2=exp[2]-st.cost[2],
     r3=exp[3]-st.cost[3],r4=exp[4]-st.cost[4];
   const templates=mixedSpecialTemplatesAtHp(hp);
+  const eligibleKey=workerSkillCandidates.length===0?bitsKey(active)+'|'+hp+(hpOnly?'h':'') : null;
+  if(eligibleKey!==null){
+    const cached=specialEligibleCache.get(eligibleKey);
+    if(cached!==undefined){
+      for(const op of cached){
+        const c=op.cost;
+        if(c[0]<=r0&&c[1]<=r1&&c[2]<=r2&&c[3]<=r3&&c[4]<=r4)out.push(op);
+      }
+      return out;
+    }
+  }
+  const eligible=eligibleKey===null?null:[];
   for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
     if(t.excluded)continue;
     const op0=t.op,c=op0.cost;
-    if(c[0]>r0||c[1]>r1||c[2]>r2||c[3]>r3||c[4]>r4)continue;
+    if(eligible===null&&(c[0]>r0||c[1]>r1||c[2]>r2||c[3]>r3||c[4]>r4))continue;
     if((active&t.blockMask)!==EMPTY_BITS)continue;
     if(t.requiredMask!==EMPTY_BITS&&(active&t.requiredMask)===EMPTY_BITS)continue;
     const opBits=op0.bits;
 
-    out.push(op0);
+    const resolved=op0;
+    if(eligible!==null)eligible.push(resolved);
+    if(c[0]<=r0&&c[1]<=r1&&c[2]<=r2&&c[3]<=r3&&c[4]<=r4)out.push(resolved);
+  }
+  if(eligible!==null){
+    if(specialEligibleCache.size>=8192)specialEligibleCache.clear();
+    specialEligibleCache.set(eligibleKey,eligible);
   }
   return out;
 }
