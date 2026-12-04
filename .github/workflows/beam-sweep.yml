@@ -1,0 +1,27 @@
+name: Experimental beam sweep
+on:
+  pull_request:
+    paths: ['scripts/beam-sweep.cjs','.github/workflows/beam-sweep.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/beam-sweep.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beam-sweep-result
+          path: beam-sweep-result.json
+          retention-days: 90
+          if-no-files-found: warn

@@ -1,0 +1,108 @@
+'use strict';
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const {performance}=require('node:perf_hooks');
+const root=path.resolve(__dirname,'..');
+const read=file=>fs.readFileSync(path.join(root,file),'utf8');
+const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+const baseline=process.env.BENCH_BASE||'';
+const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
+const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
+const fixed={academy:'アクアバレルアカデミー',job:'オーブストライカー',attribute:'水',values:[50,50,50,50,50,50],candidateSkills:[]};
+const cases=[
+  {...fixed,id:'max',exp:[2000,2000,2000,2000,2000]},
+  {...fixed,id:'skew',exp:[2000,400,1800,500,1700]},
+  {...fixed,id:'candidate',exp:[700,900,1100,1200,900],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
+  {...fixed,id:'heavy',academy:'ブートレインアカデミー',job:'重戦士',exp:[900,700,1100,600,1000]},
+  {...fixed,id:'priest-hp',job:'僧侶',exp:[1000,900,1300,1300,900],selectedSupers:[{name:'タフネス',level:2}],values:[100,50,100,70,80,80]},
+  {...fixed,id:'bow',job:'弓使い',attribute:'火',exp:[1600,1400,1700,500,1200],values:[80,90,50,100,65,80]},
+  {...fixed,id:'mage',academy:'ブートレインアカデミー',job:'魔法使い',attribute:'風',exp:[500,1200,900,1500,1500],values:[60,50,80,70,65,70]},
+  {...fixed,id:'dual',academy:'ブートレインアカデミー',job:'双剣士',exp:[900,1200,1000,400,900],values:[60,70,50,75,65,65]},
+  {...fixed,id:'constraint',exp:[800,1000,1200,1400,1000],customConditions:{basicRules:{魔力:{value:80,mode:'above'},生命力:{value:60,mode:'below'}}}},
+  {...fixed,id:'owned-hints',exp:[900,900,1100,1300,900],specialState:[[13,{own:1,hint:0}],[15,{own:0,hint:2}]],basicHints:{魔力:2}},
+];
+let seed=20261204;
+for(let i=0;i<6;i++){
+  const exp=Array.from({length:5},()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return 300+seed%1701;});
+  cases.push({...fixed,id:'seeded-'+i,exp,values:[70,55,75,65,65,65]});
+}
+function patchWorker(text,mode){
+  function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode==='3800'||mode==='2000'||mode==='diversity')replace('const stateLimit=baseLimit;','const stateLimit=Math.min(baseLimit,'+(mode==='2000'?2000:3800)+');');
+  if(mode==='adaptive'){
+    replace('  const stateLimit=baseLimit;','  let stateLimit=baseLimit;');
+    replace('    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;',`    const fraction=step<6?0.8:step<14?0.6:0.45;
+    stateLimit=Math.max(1000,Math.floor(baseLimit*fraction));
+    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;`);
+  }
+  if(mode==='diversity'){
+    replace('  const out=new Map();\\n  for(let i=0;i<arr.length&&out.size<limit;i++){'.replace('\\n','\n'),`  const out=new Map();
+  const primary=Math.floor(limit*0.75),seen=new Set();
+  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(st.bits??EMPTY_BITS);}
+  for(let i=primary;i<arr.length&&out.size<limit;i++){const st=arr[i],group=st.bits??EMPTY_BITS;if(seen.has(group))continue;seen.add(group);out.set(mixedStateKey(st),st);}
+  for(let i=0;i<arr.length&&out.size<limit;i++){`);
+  }
+  return text;
+}
+async function run(ref,scenario,mode='baseline'){
+  const c={console,setTimeout,clearTimeout};
+  c.self=c;c.window=c;
+  vm.createContext(c);
+  c.importScripts=(...urls)=>urls.forEach(url=>vm.runInContext(read(url.replace(/^\.\//,'').split('?')[0]),c,{filename:url}));
+  c.fetch=async()=>({ok:true,text:async()=>patchWorker(source(ref,'pawaado_worker.js'),mode)});
+  let response;
+  c.postMessage=msg=>{response=msg;};
+  const start=performance.now();
+  vm.runInContext(source(ref,'pawaado_worker_resistance.js'),c);
+  await new Promise(resolve=>setImmediate(resolve));
+  const initialized=performance.now();
+  if(response?.type==='error')throw Error(response.message);
+  const payload={academy:scenario.academy,job:scenario.job,attribute:scenario.attribute,
+    exp:scenario.exp,basicValues:Object.fromEntries(names.map((name,i)=>[name,scenario.values[i]])),
+    basicOwned:scenario.basicOwned||{},basicHints:scenario.basicHints||{},specialState:scenario.specialState||[],selectedSupers:scenario.selectedSupers||[],
+    extraResistances:[],candidateSkills:scenario.candidateSkills,customConditions:scenario.customConditions||{}};
+  await c.onmessage({data:{type:'calculate',payload}});
+  const elapsed=performance.now()-initialized;
+  if(response?.type!=='result')throw Error(response?.message||'Worker did not return a result');
+  const result=JSON.parse(JSON.stringify(response.result));
+  assert(result.cost.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=scenario.exp[i]),'experience budget');
+  assert(Number.isFinite(result.score));
+  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result};
+}
+const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
+async function main(){
+  const report={commit:git('rev-parse','HEAD'),date:new Date().toISOString(),node:process.version,warning:'Experimental beam width reductions are not equivalent to the original search. No production changes.',cases:[],summary:{}};
+  for(const s of cases){
+    const modes=['baseline','3800','adaptive','diversity','2000'];
+    const trials=s.id==='max'?3:1;
+    const results={};
+    for(const mode of modes){
+      const rows=[];
+      for(let i=0;i<trials;i++)rows.push(await run('',s,mode));
+      for(const row of rows)assert.deepEqual(row.result,rows[0].result,'nondeterministic result');
+      results[mode]={ms:rows.map(x=>x.ms),medianMs:median(rows.map(x=>x.ms)),result:rows[0].result};
+    }
+    const base=results.baseline;
+    const canonical=r=>({cost:r.cost,items:r.items.map(x=>JSON.stringify(x)).sort(),life:r.life,ownedHpDelta:r.ownedHpDelta});
+    const row={id:s.id,input:s,results:{}};
+    for(const mode of modes){
+      const r=results[mode],delta=r.result.score-base.result.score;
+      const sameResult=JSON.stringify(r.result)===JSON.stringify(base.result);
+      const sameBuild=JSON.stringify(canonical(r.result))===JSON.stringify(canonical(base.result));
+      row.results[mode]={ms:r.ms,medianMs:r.medianMs,score:r.result.score,delta,scoreLoss:Math.max(0,-delta),sameResult,sameBuild,cost:r.result.cost,items:r.result.items};
+      const st=report.summary[mode]??={cases:0,lower:0,higher:0,sameScore:0,exact:0,sameBuild:0,worstLoss:0,totalMs:0,baselineMs:0};
+      st.cases++;if(delta< -1e-8)st.lower++;else if(delta>1e-8)st.higher++;else st.sameScore++;
+      if(sameResult)st.exact++;if(sameBuild)st.sameBuild++;st.worstLoss=Math.max(st.worstLoss,-delta);st.totalMs+=r.medianMs;st.baselineMs+=base.medianMs;
+    }
+    report.cases.push(row);
+    fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(report,null,2)+'\n');
+    console.log('BEAM_CASE '+JSON.stringify({id:s.id,results:Object.fromEntries(modes.map(m=>[m,{ms:row.results[m].medianMs,score:row.results[m].score,delta:row.results[m].delta,exact:row.results[m].sameResult}]))}));
+  }
+  for(const st of Object.values(report.summary))st.changePct=Math.round((st.totalMs/st.baselineMs-1)*1000)/10;
+  fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(report,null,2)+'\n');
+  console.log('BEAM_SUMMARY '+JSON.stringify(report.summary));
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
