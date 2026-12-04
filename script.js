@@ -998,7 +998,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261204-magic-reform-tip2');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261204-sousui-madan');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
