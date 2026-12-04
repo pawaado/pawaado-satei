@@ -279,7 +279,6 @@ async function main(){
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
     if(process.env.BEAM_DIAGNOSTIC){
-      const joint='joint-fixed3800+forecast+branch+resources+memo+stop';
       const mode=process.env.BEAM_DIAGNOSTIC;
       const reference=await run('',s,'factor-4',[]);
       const keys=reference.trace.path.map(st=>st.key);
