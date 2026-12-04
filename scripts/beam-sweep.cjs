@@ -50,6 +50,26 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('rescue-')){
+    const count=Number(mode.slice(7));
+    text=patchWorker(text,'joint-fixed3800+forecast+branch+resources+memo+stop');
+    const precise=patchWorker(read('pawaado_worker.js'),'factor-4');
+    const a=precise.indexOf('function mixedProjectedScore(st,exp,actions=null){'),b=precise.indexOf('\nfunction mixedPrune',a);
+    const fn=precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
+    replace('function mixedPrune(states,limit,exp){','const experimentalPreciseMemo=new Map();\n'+fn+'\nfunction mixedPrune(states,limit,exp){');
+    replace('  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){',`  const out=new Map();
+  const reserve=Math.min(Math.floor(limit*0.1),${count});
+  const start=Math.max(0,limit-reserve),end=Math.min(arr.length,limit*2);
+  const pool=arr.slice(start,end);
+  // Sample across the entire boundary band, not just immediately below cutoff.
+  const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
+  const sampled=pool.filter((_,i)=>i%stride===0).map(st=>({st,value:experimentalPrecise(st,exp)}));
+  sampled.sort((a,b)=>b.value-a.value);
+  for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
+  for(const {st} of sampled){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
+  for(let i=0;i<arr.length&&out.size<limit;i++){`);
+    return text;
+  }
   if(mode.startsWith('factor-')){
     const mask=Number(mode.slice(7));
     text=patchWorker(text,'joint-fixed3800+forecast+branch+resources+memo+stop');
@@ -278,6 +298,12 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_SINGLE){
+      const mode=process.env.BEAM_SINGLE,rows=[];
+      for(let i=0;i<3;i++){rows.push(await run('',s,mode));console.log('SINGLE_TRIAL '+JSON.stringify({id:s.id,mode,trial:i,ms:rows[i].ms,result:rows[i].result}));fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));}
+      for(const row of rows)assert.deepEqual(row.result,rows[0].result);
+      console.log('BEAM_MODE '+JSON.stringify({id:s.id,mode,ms:median(rows.map(r=>r.ms)),result:rows[0].result}));return;
+    }
     if(process.env.BEAM_DIAGNOSTIC){
       const mode=process.env.BEAM_DIAGNOSTIC;
       const reference=await run('',s,'factor-4',[]);
