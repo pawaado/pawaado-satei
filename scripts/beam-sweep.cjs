@@ -95,14 +95,36 @@ function patchWorker(text,mode){
     replace("  const primary=Math.floor(width*0.9);","  const primary=Math.floor(width*(remaining>0.25?0.7:0.9));");
     replace("  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(group(st));}\n  for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=group(st);if(seen.has(g))continue;seen.add(g);out.set(mixedStateKey(st),st);}","  function resourceGroup(st){return st.cost.map((c,i)=>Math.floor(8*c/Math.max(1,exp[i]))).join('.')+'|'+Math.floor(st.levels[0]/10)+'|'+Math.floor(st.levels[2]/10);}\n  const counts=new Map();\n  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(group(st));const g=resourceGroup(st);counts.set(g,(counts.get(g)||0)+1);}\n  if(remaining>0.25)for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=resourceGroup(st),n=counts.get(g)||0;if(n>=5)continue;counts.set(g,n+1);out.set(mixedStateKey(st),st);seen.add(group(st));}\n  for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=group(st);if(seen.has(g))continue;seen.add(g);out.set(mixedStateKey(st),st);}");
   }
+  if(mode==='adaptive-v7-wide'||mode==='adaptive-v7-rank'){
+    text=patchWorker(text,'adaptive-v6');
+    replace("const stateLimit=baseLimit;","const stateLimit=7600;");
+    const original="  const width=Math.min(limit,broad?5500:remaining<0.055?2000:gap>0.045?3000:remaining<0.09?3000:3800);";
+    const wide="  const width=Math.min(limit,remaining>0.25?7600:remaining>0.09?5500:3800);";
+    const rank="  const width=Math.min(limit,remaining>0.4?7600:broad?7600:remaining>0.12?5500:3800);";
+    replace(original,mode==='adaptive-v7-wide'?wide:rank);
+    replace("  const primary=Math.floor(width*(remaining>0.25?0.7:0.9));",
+      mode==='adaptive-v7-wide'?"  const primary=Math.floor(width*(remaining>0.25?0.85:0.95));":"  const primary=Math.floor(width*(width===7600?1:0.9));");
+  }
   return text;
 }
-async function run(ref,scenario,mode='baseline'){
+async function run(ref,scenario,mode='baseline',traceTarget=null){
   const c={console,setTimeout,clearTimeout};
   c.self=c;c.window=c;
   vm.createContext(c);
   c.importScripts=(...urls)=>urls.forEach(url=>vm.runInContext(read(url.replace(/^\.\//,'').split('?')[0]),c,{filename:url}));
-  c.fetch=async()=>({ok:true,text:async()=>patchWorker(source(ref,'pawaado_worker.js'),mode)});
+  if(traceTarget!==null){c.__beamTraceTarget=traceTarget;c.__beamTrace=[];}
+  c.fetch=async()=>({ok:true,text:async()=>{
+    let worker=patchWorker(source(ref,'pawaado_worker.js'),mode);
+    if(traceTarget!==null){
+      const anchor="    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;";
+      const before="    const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
+      const after="\n    __beamTrace.push({step:step+1,generated:next.size,retained:states.size,targetGenerated:traceBefore,targetRetained:__beamTraceTarget.map(k=>states.has(k))});";
+      const bestAnchor="  best.ownedHpDelta=ownedHpDependentBreakdown(best.life).total;";
+      if(worker.split(anchor).length!==2||worker.split(bestAnchor).length!==2)throw Error('trace anchor');
+      worker=worker.replace(anchor,()=>before+anchor+after).replace(bestAnchor,()=>bestAnchor+"\n  globalThis.__beamBestPath=[];for(let st=best;st;st=st.prev)globalThis.__beamBestPath.unshift({key:mixedStateKey(st),score:st.score,cost:st.cost,levels:st.levels,choice:st.choice});");
+    }
+    return worker;
+  }});
   let response;
   c.postMessage=msg=>{response=msg;};
   const start=performance.now();
@@ -120,7 +142,7 @@ async function run(ref,scenario,mode='baseline'){
   const result=JSON.parse(JSON.stringify(response.result));
   assert(result.cost.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=scenario.exp[i]),'experience budget');
   assert(Number.isFinite(result.score));
-  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result};
+  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result,trace:traceTarget===null?null:JSON.parse(JSON.stringify({stages:c.__beamTrace,path:c.__beamBestPath}))};
 }
 const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
 async function main(){
@@ -128,7 +150,7 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['fixed7600','fixed3800','adaptive-v4','adaptive-v6'];
+    const modes=['fixed7600','fixed3800','adaptive-v6','adaptive-v7-wide','adaptive-v7-rank'];
     const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
     const results={};
     for(const mode of modes){
@@ -149,6 +171,21 @@ async function main(){
       st.cases++;if(delta< -1e-8)st.lower++;else if(delta>1e-8)st.higher++;else st.sameScore++;
       if(sameResult)st.exact++;if(sameBuild)st.sameBuild++;st.worstLoss=Math.max(st.worstLoss,-delta);st.totalMs+=r.medianMs;st.baselineMs+=base.medianMs;
     }
+    if(s.id==='max-priest'||s.id==='max-priest-high-new'){
+      // Separate diagnostic runs: no trace instrumentation in measured timings.
+      const reference=await run('',s,'fixed7600',[]);
+      assert.deepEqual(reference.result,base.result,'trace changed reference');
+      const keys=reference.trace.path.map(st=>st.key);
+      row.trace={reference:reference.trace.path,modes:{}};
+      for(const mode of modes.filter(m=>m!=='fixed7600')){
+        const probe=await run('',s,mode,keys);
+        assert.deepEqual(probe.result,results[mode].result,'trace changed result');
+        row.trace.modes[mode]=probe.trace;
+        const lost=probe.trace.stages.flatMap(st=>st.targetGenerated.flatMap((generated,i)=>generated&&!st.targetRetained[i]?[{step:st.step,pathIndex:i,generated:st.generated,retained:st.retained}]:[]));
+        console.log('BEAM_TRACE '+JSON.stringify({id:s.id,mode,firstDropped:lost[0]||null,score:probe.result.score,cost:probe.result.cost,items:probe.result.items}));
+      }
+    }
+    for(const mode of modes)row.results[mode].remaining=s.exp.map((n,i)=>n-row.results[mode].cost[i]);
     report.cases.push(row);
     fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(report,null,2)+'\n');
     console.log('BEAM_CASE '+JSON.stringify({id:s.id,results:Object.fromEntries(modes.map(m=>[m,{ms:row.results[m].medianMs,score:row.results[m].score,delta:row.results[m].delta,exact:row.results[m].sameResult}]))}));
