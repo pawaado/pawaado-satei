@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-template-perf', './skill_master.js?v=20261204-template-perf');
+importScripts('./data.js?v=20261204-mask-perf2', './skill_master.js?v=20261204-mask-perf2');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -183,6 +183,7 @@ let workerBasicRules={};
 const MIXED_BRANCH_NORMAL=7;
 const MIXED_MAX_STEPS=90;
 let mixedBasicOptionCache=new Map();
+const mixedBasicActionTemplates=Array.from({length:6},()=>new Map());
 let mixedHpDeltaCache=new Map();
 let mixedSpecialTemplateCache=new Map();
 let mixedHpSpecialTemplateCache=new Map();
@@ -521,6 +522,7 @@ function specialOptionIsHpDependent(op){
 
 function clearMixedSearchCaches(){
   mixedBasicOptionCache.clear();
+  for(const cache of mixedBasicActionTemplates)cache.clear();
   mixedHpDeltaCache.clear();
   mixedSpecialTemplateCache.clear();
   mixedHpSpecialTemplateCache.clear();
@@ -556,7 +558,8 @@ function mixedLevelsKey(levels){
 
 function mixedStateKey(st){
   if(st._mixedStateKey!==undefined&&st._mixedStateKey!==null) return st._mixedStateKey;
-  const value=key(st.cost)+'|'+mixedLevelsKey(st.levels)+'|'+bitsKey(st.bits??EMPTY_BITS)+'|d'+(st.dualLevel==null?'':Number(st.dualLevel).toString(36))+'|c'+(st.candidateBits||0n).toString(36)+'|v'+Object.entries(st.candidateLevels||{}).map(([k,v])=>k+':'+v).join('.');
+  const candidateKey=workerSkillCandidates.length?'|c'+(st.candidateBits||0n).toString(36)+'|v'+Object.entries(st.candidateLevels||{}).map(([k,v])=>k+':'+v).join('.'):'|c0|v';
+  const value=key(st.cost)+'|'+mixedLevelsKey(st.levels)+'|'+bitsKey(st.bits??EMPTY_BITS)+'|d'+(st.dualLevel==null?'':Number(st.dualLevel).toString(36))+candidateKey;
   st._mixedStateKey=value;
   return value;
 }
@@ -637,13 +640,21 @@ function mixedBasicActions(st,exp){
     const max=Number(lim[name]);
     if(!Number.isFinite(max)||from>=max) continue;
 
-    const targets=[from+1];
-    const milestones=basicMilestoneTargets(from,max);
-    if(milestones.length) targets.push(milestones[0]);
+    let options=mixedBasicActionTemplates[bi].get(from);
+    if(options===undefined){
+      const targets=[from+1];
+      const milestones=basicMilestoneTargets(from,max);
+      if(milestones.length) targets.push(milestones[0]);
+      options=[];
+      for(const to of new Set(targets)){
+        const op=mixedBasicOption(name,from,to);
+        if(op)options.push({...op,gain:op.score});
+      }
+      mixedBasicActionTemplates[bi].set(from,options);
+    }
 
-    for(const to of [...new Set(targets)]){
-      const op=mixedBasicOption(name,from,to);
-      if(!op) continue;
+    for(const op of options){
+      const to=op.to;
       if(st.cost[0]+op.cost[0]>exp[0]||st.cost[1]+op.cost[1]>exp[1]||
          st.cost[2]+op.cost[2]>exp[2]||st.cost[3]+op.cost[3]>exp[3]||
          st.cost[4]+op.cost[4]>exp[4]) continue;
@@ -656,7 +667,7 @@ function mixedBasicActions(st,exp){
         gain+=selectedSuperHpDelta(oldHp,newHp);
         gain+=workerCandidateHpDelta(st.candidateBits,oldHp,newHp,st.candidateLevels);
       }
-      actions.push({...op,gain,efficiency:gain/Math.max(1,op.costSum)});
+      actions.push(gain===op.gain?op:{...op,gain,efficiency:gain/Math.max(1,op.costSum)});
     }
   }
   return actions;
@@ -751,8 +762,14 @@ function mixedSpecialTemplatesAtHp(hp){
     const op=itemForSpecialIndex(i,hp,false);
     if(op) templates.push({op:{...op,kind:'special'},mode:5,bit:specialBit(i)});
   }
+  // Precompute the bit conditions once; all masks are immutable for this configuration.
   for(const t of templates){
     const op=t.op;
+    const modeMask=t.mode===1?(t.lowerBit|t.upperBit):
+      t.mode===2||t.mode===3?t.upperBit:t.mode===4?t.groupMask:t.bit;
+    t.blockMask=modeMask|(op.bits??specialItemsBits(op.items))|(op.conflictBits??conflictBitsFor(op.bits??specialItemsBits(op.items)));
+    t.requiredMask=t.mode===2?t.lowerBit:EMPTY_BITS;
+    t.excluded=((op.bits??specialItemsBits(op.items))&workerExcludedSpecialBits)!==EMPTY_BITS;
     const cs=op.costSum??costSum(op.cost);
     const gain=Number(op.score||0);
     t.op={...op,kind:'special',bits:op.bits??specialItemsBits(op.items),costSum:cs,
@@ -766,29 +783,16 @@ function mixedSpecialTemplatesAtHp(hp){
 function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
   const out=[];
   const active=st.bits??EMPTY_BITS;
+  const r0=exp[0]-st.cost[0],r1=exp[1]-st.cost[1],r2=exp[2]-st.cost[2],
+    r3=exp[3]-st.cost[3],r4=exp[4]-st.cost[4];
   const templates=mixedSpecialTemplatesAtHp(hp);
   for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
-    if(t.mode===1){
-      if((active&(t.lowerBit|t.upperBit))!==EMPTY_BITS) continue;
-    }else if(t.mode===2){
-      if((active&t.lowerBit)===EMPTY_BITS||(active&t.upperBit)!==EMPTY_BITS) continue;
-    }else if(t.mode===3){
-      if((active&t.upperBit)!==EMPTY_BITS) continue;
-    }else if(t.mode===4){
-      if((active&t.groupMask)!==EMPTY_BITS) continue;
-    }else if(t.mode===5){
-      if((active&t.bit)!==EMPTY_BITS) continue;
-    }
-    const op0=t.op;
-    const opBits=op0.bits??specialItemsBits(op0.items);
-    // 候補が◎＋前提○を含む場合も、どちらかが除外対象なら全体を不採用にする。
-    if((opBits&workerExcludedSpecialBits)!==EMPTY_BITS) continue;
-    const conflict=op0.conflictBits??conflictBitsFor(opBits);
-    if(((st.bits??EMPTY_BITS)&opBits)!==EMPTY_BITS) continue;
-    if(((st.bits??EMPTY_BITS)&conflict)!==EMPTY_BITS) continue;
-    if(st.cost[0]+op0.cost[0]>exp[0]||st.cost[1]+op0.cost[1]>exp[1]||
-       st.cost[2]+op0.cost[2]>exp[2]||st.cost[3]+op0.cost[3]>exp[3]||
-       st.cost[4]+op0.cost[4]>exp[4]) continue;
+    if(t.excluded)continue;
+    const op0=t.op,c=op0.cost;
+    if(c[0]>r0||c[1]>r1||c[2]>r2||c[3]>r3||c[4]>r4)continue;
+    if((active&t.blockMask)!==EMPTY_BITS)continue;
+    if(t.requiredMask!==EMPTY_BITS&&(active&t.requiredMask)===EMPTY_BITS)continue;
+    const opBits=op0.bits;
 
     out.push(op0);
   }
@@ -838,7 +842,7 @@ function mixedCandidateActions(st,exp){
   }
   const dualAction=mixedDualAction(st,exp);
   if(dualAction) normalActions.push(dualAction);
-  normalActions.push(...workerCandidateActions(st,exp));
+  if(workerSkillCandidates.length)normalActions.push(...workerCandidateActions(st,exp));
   normalActions.sort(mixedActionSort);
 
   const branch=MIXED_BRANCH_NORMAL;
@@ -1300,6 +1304,7 @@ function __applyWorkerPayload(payload){
     }
 
     clearCalcCaches();
+    clearMixedSearchCaches(); // cached action eligibility and costs depend on payload configuration
     hpByLifeCache.clear();
     bitsKeyCache.clear();
     bitsKeyCache.set(EMPTY_BITS,'0');
