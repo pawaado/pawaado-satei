@@ -278,6 +278,19 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_DIAGNOSTIC){
+      const joint='joint-fixed3800+forecast+branch+resources+memo+stop';
+      const mode=process.env.BEAM_DIAGNOSTIC;
+      const reference=await run('',s,'factor-4',[]);
+      const keys=reference.trace.path.map(st=>st.key);
+      console.log('WINNING_PATH '+JSON.stringify({id:s.id,score:reference.result.score,cost:reference.result.cost,items:reference.result.items,path:reference.trace.path}));
+      const probe=await run('',s,mode,keys);
+      const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],retained:st.retained,rank:st.ranks?.find(r=>r.key===keys[st.step])||null}));
+      const result={id:s.id,mode,reference:reference.result,probe:probe.result,losses,trace:probe.trace};
+      console.log('WINNER_TRACE '+JSON.stringify({id:s.id,mode,score:probe.result.score,cost:probe.result.cost,items:probe.result.items,losses}));
+      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(result,null,2));
+      return;
+    }
     const modes=['fixed7600','fixed3800','joint-fixed3800+memo','joint-fixed7600+memo','joint-fixed3800+forecast+branch+resources+memo+stop',...Array.from({length:7},(_,i)=>'factor-'+(i+1))];
     const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
     const results={};
@@ -286,6 +299,8 @@ async function main(){
       for(let i=0;i<trials;i++)rows.push(await run('',s,mode));
       for(const row of rows)assert.deepEqual(row.result,rows[0].result,'nondeterministic result');
       results[mode]={ms:rows.map(x=>x.ms),medianMs:median(rows.map(x=>x.ms)),result:rows[0].result};
+      console.log('BEAM_MODE '+JSON.stringify({id:s.id,mode,ms:results[mode].medianMs,result:rows[0].result}));
+      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(results,null,2));
     }
     const base=results.fixed7600;
     for(const width of ['fixed7600','fixed3800'])assert.deepEqual(results['joint-'+width+'+memo'].result,results[width].result,'memo changed '+width+' result');
