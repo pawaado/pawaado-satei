@@ -11,7 +11,7 @@
  * ※ HP依存スキルの固定査定はnull（別途HPで計算）。
  */
 window.PAWAADO_DATA.skillRankings = {
-  "version": "2026-12-04-magic-reform-tip2",
+  "version": "2026-12-04-sousui-madan",
   "description": "元画像・過去会話から統合されたスキルマスターを基に作成。レベル別費用は表示コツ時点の値。",
   "skills": [
     // 一点再生: 僧侶実測、他ジョブは単体攻撃倍率1%=45・回復査定0から算出。
@@ -3504,6 +3504,56 @@ window.PAWAADO_DATA.skillRankings = {
             132,
             87,
             39
+          ],
+          "tip": 1,
+          "condition": "魔力60以上",
+          "scores": {
+            "魔法使い": [
+              675,
+              1800
+            ]
+          }
+        }
+      ],
+      "hp": false,
+      "resistance": false,
+      "upper": null
+    },
+    {
+      "name": "蒼水魔弾",
+      "category": "アクションスキル",
+      "kind": "固有",
+      "jobs": [
+        "魔法使い"
+      ],
+      "attribute": "水",
+      "levels": [
+        {
+          "lv": 1,
+          "cost": [
+            0,
+            0,
+            54,
+            75,
+            86
+          ],
+          "tip": 1,
+          "condition": "魔力40以上",
+          "scores": {
+            "魔法使い": [
+              1125,
+              1125
+            ]
+          }
+        },
+        {
+          "lv": 2,
+          "cost": [
+            0,
+            0,
+            65,
+            91,
+            103
           ],
           "tip": 1,
           "condition": "魔力60以上",
@@ -14172,5 +14222,6 @@ window.PAWAADO_DATA.skillRankings.readings={
   "自戒の念": "じかいのねん",
   "運気快転": "うんきかいてん",
   "魔力増強": "まりょくぞうきょう",
+  "蒼水魔弾": "そうすいまだん",
   "魔力探求": "まりょくたんきゅう"
 };
