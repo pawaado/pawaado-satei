@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-resistance-cache', './skill_master.js?v=20261204-resistance-cache');
+importScripts('./data.js?v=20261204-word-masks', './skill_master.js?v=20261204-word-masks');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -721,6 +721,12 @@ function mixedDualAction(st,exp){
   };
 }
 
+// Four 32-bit words cover the current master. Keep BigInt fallback for future expansion.
+const useFastSpecialMasks=D.special.length<=128;
+function specialMaskWords(bits){
+  return [Number(bits&0xffffffffn)|0,Number((bits>>32n)&0xffffffffn)|0,
+    Number((bits>>64n)&0xffffffffn)|0,Number((bits>>96n)&0xffffffffn)|0];
+}
 function mixedSpecialTemplatesAtHp(hp){
   const key=String(hp);
   const cached=mixedSpecialTemplateCache.get(key);
@@ -770,6 +776,10 @@ function mixedSpecialTemplatesAtHp(hp){
     t.blockMask=modeMask|(op.bits??specialItemsBits(op.items))|(op.conflictBits??conflictBitsFor(op.bits??specialItemsBits(op.items)));
     t.requiredMask=t.mode===2?t.lowerBit:EMPTY_BITS;
     t.excluded=((op.bits??specialItemsBits(op.items))&workerExcludedSpecialBits)!==EMPTY_BITS;
+    if(useFastSpecialMasks){
+      t.blockWords=specialMaskWords(t.blockMask);
+      t.requiredWords=specialMaskWords(t.requiredMask);
+    }
     const cs=op.costSum??costSum(op.cost);
     const gain=Number(op.score||0);
     t.op={...op,kind:'special',bits:op.bits??specialItemsBits(op.items),costSum:cs,
@@ -786,12 +796,22 @@ function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
   const r0=exp[0]-st.cost[0],r1=exp[1]-st.cost[1],r2=exp[2]-st.cost[2],
     r3=exp[3]-st.cost[3],r4=exp[4]-st.cost[4];
   const templates=mixedSpecialTemplatesAtHp(hp);
+  const activeWords=useFastSpecialMasks?specialMaskWords(active):null;
   for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
     if(t.excluded)continue;
     const op0=t.op,c=op0.cost;
     if(c[0]>r0||c[1]>r1||c[2]>r2||c[3]>r3||c[4]>r4)continue;
-    if((active&t.blockMask)!==EMPTY_BITS)continue;
-    if(t.requiredMask!==EMPTY_BITS&&(active&t.requiredMask)===EMPTY_BITS)continue;
+    if(activeWords){
+      const b=t.blockWords;
+      if((activeWords[0]&b[0])||(activeWords[1]&b[1])||(activeWords[2]&b[2])||(activeWords[3]&b[3]))continue;
+      if(t.requiredMask!==EMPTY_BITS){
+        const q=t.requiredWords;
+        if(!((activeWords[0]&q[0])||(activeWords[1]&q[1])||(activeWords[2]&q[2])||(activeWords[3]&q[3])))continue;
+      }
+    }else{
+      if((active&t.blockMask)!==EMPTY_BITS)continue;
+      if(t.requiredMask!==EMPTY_BITS&&(active&t.requiredMask)===EMPTY_BITS)continue;
+    }
     const opBits=op0.bits;
 
     out.push(op0);
