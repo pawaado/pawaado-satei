@@ -10,55 +10,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [max-priest, max-magic-warrior]
-        mode: [factor-1, factor-2, factor-3, factor-4, factor-5, factor-6, factor-7]
         include:
+          - case: max-heavy
+            mode: ablation
+          - case: max-magic-warrior
+            mode: ablation
+          - case: max-priest
+            mode: ablation
+          - case: max-priest-high-new
+            mode: ablation
           - case: cause-heavy-int
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
+            mode: ablation
           - case: cause-heavy-balanced
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: cause-milestone-before
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: cause-milestone-after
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: cause-hp-owned
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: cause-hp-control
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: cause-candidate
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: cause-candidate-control
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-            diagnostic: 'yes'
-          - case: max-heavy
-            mode: 'rescue-100'
-          - case: max-heavy
-            mode: 'rescue-300'
-          - case: max-heavy
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-          - case: max-priest-high-new
-            mode: 'rescue-100'
-          - case: max-priest-high-new
-            mode: 'rescue-300'
-          - case: max-priest-high-new
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
-          - case: max-magic-warrior
-            mode: 'rescue-100'
-          - case: max-magic-warrior
-            mode: 'rescue-300'
-          - case: max-magic-warrior
-            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            mode: ablation
+          - case: cause-heavy-skew-0
+            mode: ablation
+          - case: cause-heavy-skew-1
+            mode: ablation
+          - case: cause-heavy-skew-2
+            mode: ablation
+          - case: cause-heavy-skew-4
+            mode: ablation
           - case: max-priest
-            mode: 'rescue-100'
-          - case: max-priest
-            mode: 'rescue-300'
+            mode: factor-3
+          - case: max-priest-high-new
+            mode: rescue-100
+          - case: max-priest-high-new
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
           - case: max-priest
             mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
     runs-on: ubuntu-latest
@@ -74,8 +52,8 @@ jobs:
       - run: node scripts/beam-sweep.cjs
         env:
           BEAM_CASE_ID: ${{ matrix.case }}
-          BEAM_SINGLE: ${{ matrix.diagnostic != 'yes' && matrix.mode || '' }}
-          BEAM_DIAGNOSTIC: ${{ matrix.diagnostic == 'yes' && matrix.mode || '' }}
+          BEAM_SINGLE: ${{ matrix.mode != 'ablation' && matrix.mode || '' }}
+          BEAM_ABLATION: ${{ matrix.mode == 'ablation' && 'yes' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
