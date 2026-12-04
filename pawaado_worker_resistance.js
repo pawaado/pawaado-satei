@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261204-search-perf',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261204-template-perf',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
@@ -219,31 +219,10 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
 
     source=replaceOnce(
       source,
-`    const cs=op0.costSum??costSum(op0.cost);
-    const eff=Number(op0.score||0)/Math.max(1,cs);
-    out.push({
-      ...op0,
-      kind:'special',
-      bits:opBits,
-      costSum:cs,
-      gain:Number(op0.score||0),
-      efficiency:eff,
-      isHpDependent:specialOptionIsHpDependent(op0)
-    });`,
-`    const cs=op0.costSum??costSum(op0.cost);
-    const gain=dynamicSpecialGainForBits(st.bits??EMPTY_BITS,opBits,op0.items,Number(op0.score||0),st.candidateBits||0n,st.candidateLevels||{});
+`    out.push(op0);`,
+`    const gain=dynamicSpecialGainForBits(st.bits??EMPTY_BITS,opBits,op0.items,Number(op0.score||0),st.candidateBits||0n,st.candidateLevels||{});
     if(gain<=0) continue;
-    const eff=gain/Math.max(1,cs);
-    out.push({
-      ...op0,
-      kind:'special',
-      bits:opBits,
-      costSum:cs,
-      gain,
-      score:gain,
-      efficiency:eff,
-      isHpDependent:specialOptionIsHpDependent(op0)
-    });`,
+    out.push(gain===op0.gain?op0:{...op0,gain,score:gain,efficiency:gain/Math.max(1,op0.costSum)});`,
       'dynamic special gain v2'
     );
 

@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-search-perf', './skill_master.js?v=20261204-search-perf');
+importScripts('./data.js?v=20261204-template-perf', './skill_master.js?v=20261204-template-perf');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -751,13 +751,20 @@ function mixedSpecialTemplatesAtHp(hp){
     const op=itemForSpecialIndex(i,hp,false);
     if(op) templates.push({op:{...op,kind:'special'},mode:5,bit:specialBit(i)});
   }
+  for(const t of templates){
+    const op=t.op;
+    const cs=op.costSum??costSum(op.cost);
+    const gain=Number(op.score||0);
+    t.op={...op,kind:'special',bits:op.bits??specialItemsBits(op.items),costSum:cs,
+      gain,efficiency:gain/Math.max(1,cs),isHpDependent:specialOptionIsHpDependent(op)};
+  }
   mixedSpecialTemplateCache.set(key,templates);
   mixedHpSpecialTemplateCache.set(key,templates.filter(t=>specialOptionIsHpDependent(t.op)));
   return templates;
 }
 
 function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
-  const actions=[];
+  const out=[];
   const active=st.bits??EMPTY_BITS;
   const templates=mixedSpecialTemplatesAtHp(hp);
   for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
@@ -772,11 +779,7 @@ function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
     }else if(t.mode===5){
       if((active&t.bit)!==EMPTY_BITS) continue;
     }
-    actions.push(t.op);
-  }
-
-  const out=[];
-  for(const op0 of actions){
+    const op0=t.op;
     const opBits=op0.bits??specialItemsBits(op0.items);
     // 候補が◎＋前提○を含む場合も、どちらかが除外対象なら全体を不採用にする。
     if((opBits&workerExcludedSpecialBits)!==EMPTY_BITS) continue;
@@ -787,17 +790,7 @@ function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
        st.cost[2]+op0.cost[2]>exp[2]||st.cost[3]+op0.cost[3]>exp[3]||
        st.cost[4]+op0.cost[4]>exp[4]) continue;
 
-    const cs=op0.costSum??costSum(op0.cost);
-    const eff=Number(op0.score||0)/Math.max(1,cs);
-    out.push({
-      ...op0,
-      kind:'special',
-      bits:opBits,
-      costSum:cs,
-      gain:Number(op0.score||0),
-      efficiency:eff,
-      isHpDependent:specialOptionIsHpDependent(op0)
-    });
+    out.push(op0);
   }
   return out;
 }

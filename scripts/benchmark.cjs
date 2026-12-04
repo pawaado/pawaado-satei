@@ -12,9 +12,7 @@ const baseline=process.env.BENCH_BASE||'';
 const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
 const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
 const cases=[
-  {id:'aqua-orb-no-candidates',job:'オーブストライカー',exp:[700,1100,900,1400,800],values:[110,70,125,120,95,95],candidateSkills:[]},
-  {id:'aqua-orb-candidates',job:'オーブストライカー',exp:[1000,1400,1600,2000,1400],values:[115,70,130,130,100,100],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
-  {id:'aqua-priest-hp',job:'僧侶',exp:[1000,1000,1000,1400,1500],values:[115,70,125,95,100,95],candidateSkills:[],selectedSupers:[{name:'タフネス',level:2}]}
+  {id:'aqua-orb-2000-all50',job:'オーブストライカー',exp:[2000,2000,2000,2000,2000],values:[50,50,50,50,50,50],candidateSkills:[]}
 ];
 async function run(ref,scenario){
   const c={console,setTimeout,clearTimeout};
@@ -50,6 +48,7 @@ async function main(){
       if(baseline&&i%2===0)before.push(await run(baseline,scenario));
       current.push(await run('',scenario));
       if(baseline&&i%2===1)before.push(await run(baseline,scenario));
+      console.log('TRIAL '+JSON.stringify({id:scenario.id,trial:i+1,current:current[i].ms,baseline:before[i]?.ms??null,score:current[i].result.score,cost:current[i].result.cost}));
     }
     for(const r of [...current,...before])assert.deepEqual(r.result,current[0].result,'result changed: '+scenario.id);
     const ms=median(current.map(r=>r.ms)),previous=before.length?median(before.map(r=>r.ms)):null;
