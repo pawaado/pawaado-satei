@@ -65,6 +65,48 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('resforecast-')){
+    text=patchWorker(text,mode.slice(12));
+    replace('function mixedProjectedScore(st,exp,actions=null){',`const forecastResistanceMeta=new WeakMap();
+const forecastResistanceTypes=new Map(Object.keys(D.resistanceRules?.scorePerPercent||{}).map((t,i)=>[t,1n<<BigInt(i)]));
+function forecastResistanceMask(op){
+  const cached=forecastResistanceMeta.get(op);if(cached!==undefined)return cached;
+  let mask=0n;
+  const add=t=>{if(!RESISTANCE_ADDITIVE_TYPES.has(t))mask|=forecastResistanceTypes.get(t)||0n;};
+  for(const item of op.items||[]){
+    if(item.type==='special'){
+      const name=String(D.special?.[Number(item.idx)]?.[1]||item.name||'');
+      for(const [type] of STATIC_RESISTANCE_EFFECTS[name]||[])add(type);
+    }
+    if(item.type==='candidate'){
+      const def=D.superResistances?.[item.name];
+      for(const t of def?.types||[])add(t);
+      for(const n of def?.includes||[])for(const [t] of STATIC_RESISTANCE_EFFECTS[n]||[])add(t);
+      const entry=workerSkillCandidates.find(e=>e.id===op.candidateEntryId&&e.level===op.candidateLevel);
+      for(const t of Object.keys(entry?.def.levels[entry.level-1]?.effect||{}))add(t);
+    }
+  }
+  forecastResistanceMeta.set(op,mask);return mask;
+}
+function mixedProjectedScore(st,exp,actions=null){`);
+    replace('  for(const op of candidates){\n', '  let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};\n  for(const op of candidates){\n');
+    replace('    bonus+=Number(op.gain||0);',`    let gain=Number(op.gain||0);
+    const mask=forecastResistanceMask(op);
+    if(mask){
+      const nextBits=resBits|bits,nextCandidateBits=resCandidateBits|(op.candidateBit||0n);
+      const nextLevels=entry==null?resLevels:{...resLevels,[entry]:op.candidateLevel};
+      if((mask&resMask)!==0n){
+        const baseBits=st.bits||0n,baseCB=st.candidateBits||0n,baseLevels=st.candidateLevels||{};
+        const baseNextLevels=entry==null?baseLevels:{...baseLevels,[entry]:op.candidateLevel};
+        const nominal=resistanceScoreForBits(baseBits|bits,baseCB|(op.candidateBit||0n),baseNextLevels)-resistanceScoreForBits(baseBits,baseCB,baseLevels);
+        const actual=resistanceScoreForBits(nextBits,nextCandidateBits,nextLevels)-resistanceScoreForBits(resBits,resCandidateBits,resLevels);
+        gain+=actual-nominal;
+      }
+      resMask|=mask;resBits=nextBits;resCandidateBits=nextCandidateBits;resLevels=nextLevels;
+    }
+    bonus+=gain;`);
+    return text;
+  }
   if(mode.startsWith('singlehp-')){
     text=patchWorker(text,mode.slice(9));
     replace("  st._mixedActions=all;","  currentHpActions.sort(mixedActionSort);\n  const present=new Set(all);\n  all=mixedMergeActions(all,currentHpActions.filter(op=>!present.has(op)));\n  st._mixedActions=all;");
@@ -329,6 +371,23 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_RESFORECAST){
+      const G='lean-rescue-100',modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,'resforecast-singlehp-'+G];
+      const rows={};
+      for(const mode of modes){
+        const r=await run('',s,mode);rows[mode]=r;
+        console.log('RESFORECAST_RESULT '+JSON.stringify({id:s.id,mode,ms:r.ms,score:r.result.score,cost:r.result.cost}));
+        fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
+      }
+      if(['cause-heavy-int','res-heavy','res-mixed','random-priest-1','max-heavy'].includes(s.id)){
+        const ref=await run('',s,'fixed7600',[]),keys=ref.trace.path.map(st=>st.key);
+        for(const mode of modes.slice(1)){
+          const r=await run('',s,mode,keys);assert.deepEqual(r.result,rows[mode].result);
+          console.log('RESFORECAST_TRACE '+JSON.stringify({id:s.id,mode,stages:r.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]&&st.targetGenerated[st.step])}));
+        }
+      }
+      return;
+    }
     if(process.env.BEAM_ROOT){
       const F='joint-fixed3800+forecast+branch+memo',G='lean-rescue-100';
       const ref=await run('',s,'fixed7600',[]);
