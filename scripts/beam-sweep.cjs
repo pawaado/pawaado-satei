@@ -317,7 +317,7 @@ async function main(){
       for(const mode of modes){
         const trials=[];for(let i=0;i<3;i++)trials.push(await run('',s,mode));
         for(const r of trials)assert.deepEqual(r.result,trials[0].result);
-        rows[mode]={ms:median(trials.map(r=>r.ms)),result:trials[0].result};
+        rows[mode]={ms:median(trials.map(r=>r.ms)),trialMs:trials.map(r=>r.ms),minMs:Math.min(...trials.map(r=>r.ms)),maxMs:Math.max(...trials.map(r=>r.ms)),spreadPct:100*(Math.max(...trials.map(r=>r.ms))-Math.min(...trials.map(r=>r.ms)))/Math.max(1,median(trials.map(r=>r.ms))),result:trials[0].result};
         console.log('LEAN_RESULT '+JSON.stringify({id:s.id,mode,...rows[mode]}));
         fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
       }return;
