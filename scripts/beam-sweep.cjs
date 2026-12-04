@@ -65,6 +65,11 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('singlehp-')){
+    text=patchWorker(text,mode.slice(9));
+    replace("  st._mixedActions=all;","  currentHpActions.sort(mixedActionSort);\n  const present=new Set(all);\n  all=mixedMergeActions(all,currentHpActions.filter(op=>!present.has(op)));\n  st._mixedActions=all;");
+    return text;
+  }
   if(mode.startsWith('hp-')){
     text=patchWorker(text,mode.slice(3));
     replace("  const lifeTopActions=[];","  const lifeTopActions=[];");
@@ -292,7 +297,7 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
       const rankPos=worker.indexOf(rankAnchor,pruneStart);
       const rankAt=rankPos<0?-1:rankPos+rankAnchor.length;
       if(pruneStart<0||rankAt<0)throw Error('trace rank anchor');
-      worker=worker.slice(0,rankAt)+"  const wanted=new Set(globalThis.__beamTraceTarget);const tracked=[];for(let rank=0;rank<arr.length;rank++){const st=arr[rank];const k=mixedStateKey(st);if(wanted.has(k))tracked.push({key:k,rank:rank+1,projected:st._mixedProjected,score:st.score,cost:st.cost,levels:st.levels});}globalThis.__beamLastRanks=tracked;\n"+worker.slice(rankAt);
+      worker=worker.slice(0,rankAt)+"  const wanted=new Set(globalThis.__beamTraceTarget);const tracked=[];for(let rank=0;rank<arr.length;rank++){const st=arr[rank];const k=mixedStateKey(st);if(wanted.has(k))tracked.push({key:k,rank:rank+1,projected:st._mixedProjected,score:st.score,cost:st.cost,levels:st.levels});}globalThis.__beamLastRanks=tracked; if(true&&tracked.some(t=>t.rank>limit)){const probes=[...new Set([0,Math.min(limit-1,arr.length-1),...tracked.filter(t=>t.rank>limit).map(t=>t.rank-1)])];for(const i of probes){const st=arr[i];let cursor=st;const moves=[];for(let j=0;j<10;j++){const op=mixedCandidateActions(cursor,exp).find(o=>!o.hpPriorityPenalty&&o.gain>0&&o.cost.every((n,k)=>cursor.cost[k]+n<=exp[k]));if(!op)break;moves.push({kind:op.kind,name:op.name,gain:op.gain,cost:op.cost,items:op.items});cursor=mixedApplyAction(cursor,op);}tracked.push({diagnostic:true,rank:i+1,projected:st._mixedProjected,score:st.score,greedyScore:cursor.score,cost:st.cost,greedyCost:cursor.cost,moves});}}\n"+worker.slice(rankAt);
       const bestAnchor="  best.ownedHpDelta=ownedHpDependentBreakdown(best.life).total;";
       if(worker.split(anchor).length!==2||worker.split(bestAnchor).length!==2)throw Error('trace anchor');
       worker=worker.replace(anchor,()=>before+anchor+after).replace(bestAnchor,()=>bestAnchor+"\n  globalThis.__beamBestPath=[];for(let st=best;st;st=st.prev)globalThis.__beamBestPath.unshift({key:mixedStateKey(st),score:st.score,cost:st.cost,levels:st.levels,choice:st.choice});");
@@ -324,6 +329,18 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_ROOT){
+      const F='joint-fixed3800+forecast+branch+memo',G='lean-rescue-100';
+      const ref=await run('',s,'fixed7600',[]);
+      const keys=ref.trace.path.map(st=>st.key);
+      const rows={reference:ref};
+      for(const mode of [F,G,'singlehp-'+G]){
+        const probe=await run('',s,mode,keys);
+        rows[mode]=probe;
+        console.log('ROOT_RESULT '+JSON.stringify({id:s.id,mode,score:probe.result.score,cost:probe.result.cost,stages:probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]&&st.targetGenerated[st.step])}));
+        fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
+      }return;
+    }
     if(process.env.BEAM_NEXT){
       const F='joint-fixed3800+forecast+branch+memo',G='lean-rescue-100';
       const modes=['fixed7600',F,G,'hp-'+F,'hp-'+G];
