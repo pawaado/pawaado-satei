@@ -79,6 +79,13 @@ function patchWorker(text,mode){
   if(mode==='mid-B'){
     replace('    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;', '    const stageLimit=step+1<19?3000:step+1<=22?5500:2000;\n    states=next.size>stageLimit?mixedPrune(next,stageLimit,exp):next;');
   }
+  if(mode==='adaptive-v4'){
+    text=patchWorker(text,'adaptive-v2');
+    const from=text.indexOf('  const pressure=gap<0.009?');
+    const to=text.indexOf('  const out=new Map(),seen=new Set();',from);
+    if(from<0||to<0)throw Error('v4 anchor');
+    text=text.slice(0,from)+"  const norm=Math.max(1,Math.abs(top._mixedProjected));\n  const near=arr[Math.min(arr.length-1,2999)],far=arr[Math.min(arr.length-1,5499)];\n  const local=(near._mixedProjected-far._mixedProjected)/norm;\n  const dense=gap<0.026&&local<0.006;\n  const broad=dense&&remaining>=0.09;\n  const width=Math.min(limit,broad?5500:remaining<0.055?2000:gap>0.045?3000:remaining<0.09?3000:3800);\n"+text.slice(to);
+  }
   return text;
 }
 async function run(ref,scenario,mode='baseline'){
@@ -112,7 +119,7 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['fixed7600','fixed3800','adaptive-v2','adaptive-v3-late','mid-B'];
+    const modes=['fixed7600','fixed3800','adaptive-v2','adaptive-v3-late','mid-B','adaptive-v4'];
     const trials=s.id.startsWith('max')?3:1;
     const results={};
     for(const mode of modes){
