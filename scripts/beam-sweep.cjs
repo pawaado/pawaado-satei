@@ -105,6 +105,18 @@ function patchWorker(text,mode){
     replace("  const primary=Math.floor(width*(remaining>0.25?0.7:0.9));",
       mode==='adaptive-v7-wide'?"  const primary=Math.floor(width*(remaining>0.25?0.85:0.95));":"  const primary=Math.floor(width*(width===7600?1:0.9));");
   }
+  if(mode==='adaptive-v8-early12'||mode==='adaptive-v8-early18'||mode==='adaptive-v8-rank-floor'){
+    // Keep reference ranking and insertion order. Never reserve diversity slots at full width.
+    replace('const stateLimit=baseLimit;','let stateLimit=7600;');
+    if(mode==='adaptive-v8-rank-floor'){
+      replace('  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){',
+        '  const remaining=Math.max(0,1-arr[0].usedCost/Math.max(1,costSum(exp)));\n  const width=remaining>0.4?limit:remaining>0.15?Math.min(5500,limit):Math.min(3800,limit);\n  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<width;i++){');
+    }else{
+      const cutoff=mode==='adaptive-v8-early12'?12:18;
+      replace('    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;',
+        '    stateLimit=step+1<='+cutoff+'?7600:step+1<='+ (cutoff+6)+'?5500:3800;\n    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;');
+    }
+  }
   return text;
 }
 async function run(ref,scenario,mode='baseline',traceTarget=null){
@@ -117,8 +129,15 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
     let worker=patchWorker(source(ref,'pawaado_worker.js'),mode);
     if(traceTarget!==null){
       const anchor="    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;";
-      const before="    const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
-      const after="\n    __beamTrace.push({step:step+1,generated:next.size,retained:states.size,targetGenerated:traceBefore,targetRetained:__beamTraceTarget.map(k=>states.has(k))});";
+      const before="    globalThis.__beamLastRanks=[];const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
+      const after="\n    __beamTrace.push({step:step+1,generated:next.size,retained:states.size,targetGenerated:traceBefore,targetRetained:__beamTraceTarget.map(k=>states.has(k)),ranks:globalThis.__beamLastRanks});";
+      const rankAnchor="  const out=new Map();";
+      // Each worker variant has its own pruning implementation. Capture its actual sorted ranks
+      // after projection sorting, without introducing new candidate evaluations.
+      const pruneStart=worker.indexOf('function mixedPrune(states,limit,exp){');
+      const rankAt=worker.indexOf(rankAnchor,pruneStart);
+      if(pruneStart<0||rankAt<0)throw Error('trace rank anchor');
+      worker=worker.slice(0,rankAt)+"  const wanted=new Set(globalThis.__beamTraceTarget);const tracked=[];for(let rank=0;rank<arr.length;rank++){const st=arr[rank];const k=mixedStateKey(st);if(wanted.has(k))tracked.push({key:k,rank:rank+1,projected:st._mixedProjected,score:st.score,cost:st.cost,levels:st.levels});}globalThis.__beamLastRanks=tracked;\n"+worker.slice(rankAt);
       const bestAnchor="  best.ownedHpDelta=ownedHpDependentBreakdown(best.life).total;";
       if(worker.split(anchor).length!==2||worker.split(bestAnchor).length!==2)throw Error('trace anchor');
       worker=worker.replace(anchor,()=>before+anchor+after).replace(bestAnchor,()=>bestAnchor+"\n  globalThis.__beamBestPath=[];for(let st=best;st;st=st.prev)globalThis.__beamBestPath.unshift({key:mixedStateKey(st),score:st.score,cost:st.cost,levels:st.levels,choice:st.choice});");
@@ -150,7 +169,7 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['fixed7600','fixed3800','adaptive-v6','adaptive-v7-wide','adaptive-v7-rank'];
+    const modes=['fixed7600','fixed3800','adaptive-v6','adaptive-v8-early12','adaptive-v8-early18','adaptive-v8-rank-floor'];
     const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
     const results={};
     for(const mode of modes){
@@ -177,12 +196,12 @@ async function main(){
       assert.deepEqual(reference.result,base.result,'trace changed reference');
       const keys=reference.trace.path.map(st=>st.key);
       row.trace={reference:reference.trace.path,modes:{}};
-      for(const mode of modes.filter(m=>m!=='fixed7600')){
+      for(const mode of modes){
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,results[mode].result,'trace changed result');
         row.trace.modes[mode]=probe.trace;
-        const lost=probe.trace.stages.flatMap(st=>st.targetGenerated.flatMap((generated,i)=>generated&&!st.targetRetained[i]?[{step:st.step,pathIndex:i,generated:st.generated,retained:st.retained}]:[]));
-        console.log('BEAM_TRACE '+JSON.stringify({id:s.id,mode,firstDropped:lost[0]||null,score:probe.result.score,cost:probe.result.cost,items:probe.result.items}));
+        const lost=probe.trace.stages.flatMap(st=>st.targetGenerated.flatMap((generated,i)=>generated&&!st.targetRetained[i]?[{step:st.step,pathIndex:i,generated:st.generated,retained:st.retained,rank:st.ranks?.find(r=>r.key===keys[i])||null}]:[]));
+        console.log('BEAM_TRACE '+JSON.stringify({id:s.id,mode,firstDropped:lost[0]||null,referencePathLength:keys.length,referenceStageLosses:probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],retained:st.retained,rank:st.ranks?.find(r=>r.key===keys[st.step])||null})),score:probe.result.score,cost:probe.result.cost,items:probe.result.items}));
       }
     }
     for(const mode of modes)row.results[mode].remaining=s.exp.map((n,i)=>n-row.results[mode].cost[i]);
