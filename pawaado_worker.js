@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-resistance-cache', './skill_master.js?v=20261204-resistance-cache');
+importScripts('./data.js?v=20261204-stable-merge', './skill_master.js?v=20261204-stable-merge');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -805,6 +805,17 @@ function mixedActionSort(a,b){
   return a.costSum-b.costSum;
 }
 
+// Stable merge of two already sorted lists. On ties the left list wins,
+// matching Array#sort on left.concat(right).
+function mixedMergeActions(left,right,limit=Infinity){
+  const out=[];
+  let i=0,j=0;
+  while(out.length<limit&&(i<left.length||j<right.length)){
+    if(j>=right.length||(i<left.length&&mixedActionSort(left[i],right[j])<=0))out.push(left[i++]);
+    else out.push(right[j++]);
+  }
+  return out;
+}
 function mixedBuildLifeHpSetAction(lifeOp,hpOp){
   const totalCost=addCost(lifeOp.cost,hpOp.cost);
   const lifeGain=Number(lifeOp.gain||0);
@@ -857,28 +868,16 @@ function mixedCandidateActions(st,exp){
     if(!currentHpActions.length){
       all=normalActions;
     }else{
-      const merged=normalActions.concat(currentHpActions);
-      merged.sort(mixedActionSort);
-      const selectedHp=new Set();
-      for(let i=0;i<merged.length&&i<branch;i++){
-        if(merged[i].isHpDependent) selectedHp.add(merged[i]);
-      }
-      if(!selectedHp.size){
-        all=normalActions;
-      }else{
-        all=[];
-        for(const op of merged){
-          if(!op.isHpDependent||selectedHp.has(op)) all.push(op);
-        }
-      }
+      currentHpActions.sort(mixedActionSort);
+      const selectedHp=mixedMergeActions(normalActions,currentHpActions,branch).filter(op=>op.isHpDependent);
+      all=selectedHp.length?mixedMergeActions(normalActions,selectedHp):normalActions;
     }
   }else{
     const hpActions=[];
     for(const lifeOp of lifeTopActions){
       const futureHp=currentHpForLife(lifeOp.to);
-      const futureState={...st,levels:st.levels.slice()};
-      futureState.levels[0]=lifeOp.to;
-      const futureSpecials=mixedSpecialActionsAtHp(futureState,exp,futureHp,true);
+      // Eligibility is based on bits, cost and HP argument, not st.levels.
+      const futureSpecials=mixedSpecialActionsAtHp(st,exp,futureHp,true);
       const setCandidates=[];
       for(const hpOp of futureSpecials){
         const combinedCost=addCost(st.cost,addCost(lifeOp.cost,hpOp.cost));
@@ -886,15 +885,15 @@ function mixedCandidateActions(st,exp){
         setCandidates.push(mixedBuildLifeHpSetAction(lifeOp,hpOp));
       }
       if(setCandidates.length){
-        const comparison=normalActions.concat(setCandidates);
-        comparison.sort(mixedActionSort);
-        for(let i=0;i<comparison.length&&i<branch;i++){
-          if(comparison[i].kind==='life_hp_set') hpActions.push(comparison[i]);
-        }
+        setCandidates.sort(mixedActionSort);
+        const comparison=mixedMergeActions(normalActions,setCandidates,branch);
+        for(const op of comparison)if(op.kind==='life_hp_set')hpActions.push(op);
       }
     }
-    all=hpActions.length?normalActions.concat(hpActions):normalActions;
-    if(hpActions.length) all.sort(mixedActionSort);
+    if(hpActions.length){
+      hpActions.sort(mixedActionSort);
+      all=mixedMergeActions(normalActions,hpActions);
+    }else all=normalActions;
   }
 
   st._mixedActions=all;
