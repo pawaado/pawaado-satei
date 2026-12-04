@@ -13,6 +13,13 @@ const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
 const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
 const fixed={academy:'アクアバレルアカデミー',job:'オーブストライカー',attribute:'水',values:[50,50,50,50,50,50],candidateSkills:[]};
 const cases=[
+  {...fixed,id:'priest-skew-new',job:'僧侶',exp:[2000,1800,1600,1900,1200]},
+  {...fixed,id:'bow-high-new',job:'弓使い',exp:[1600,1900,1700,800,1300],values:[80,90,50,100,65,80]},
+  {...fixed,id:'max-candidate-new',exp:[2000,2000,2000,2000,2000],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
+  {...fixed,id:'max-priest-high-new',job:'僧侶',exp:[2000,2000,2000,2000,2000],values:[100,60,90,70,80,80],selectedSupers:[{name:'タフネス',level:2}]},
+  {...fixed,id:'max-constraint-new',exp:[2000,2000,2000,2000,2000],customConditions:{basicRules:{魔力:{value:80,mode:'above'},生命力:{value:60,mode:'below'}}}},
+  {...fixed,id:'zero-resource-new',exp:[0,2000,2000,2000,2000]},
+  {...fixed,id:'low-exp-new',exp:[250,300,400,350,200]},
   {...fixed,id:'max',exp:[2000,2000,2000,2000,2000]},
   {...fixed,id:'max-bow',job:'弓使い',exp:[2000,2000,2000,2000,2000]},
   {...fixed,id:'max-priest',job:'僧侶',exp:[2000,2000,2000,2000,2000]},
@@ -69,6 +76,9 @@ function patchWorker(text,mode){
     text=patchWorker(text,'adaptive-v2');
     replace("  const fraction=Math.max(pressure,budgetFloor,tight<0.001&&remaining>0.25?0.65:0);",refinements[mode]);
   }
+  if(mode==='mid-B'){
+    replace('    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;', '    const stageLimit=step+1<19?3000:step+1<=22?5500:2000;\n    states=next.size>stageLimit?mixedPrune(next,stageLimit,exp):next;');
+  }
   return text;
 }
 async function run(ref,scenario,mode='baseline'){
@@ -102,7 +112,7 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['baseline','fixed7600','fixed3800','adaptive-v2','adaptive-v3-late','adaptive-v3-density','adaptive-v3-resource'];
+    const modes=['fixed7600','fixed3800','adaptive-v2','adaptive-v3-late','mid-B'];
     const trials=s.id.startsWith('max')?3:1;
     const results={};
     for(const mode of modes){
@@ -111,7 +121,7 @@ async function main(){
       for(const row of rows)assert.deepEqual(row.result,rows[0].result,'nondeterministic result');
       results[mode]={ms:rows.map(x=>x.ms),medianMs:median(rows.map(x=>x.ms)),result:rows[0].result};
     }
-    const base=results.baseline;
+    const base=results.fixed7600;
     const canonical=r=>({cost:r.cost,items:r.items.map(x=>JSON.stringify(x)).sort(),life:r.life,ownedHpDelta:r.ownedHpDelta});
     const row={id:s.id,input:s,results:{}};
     for(const mode of modes){
