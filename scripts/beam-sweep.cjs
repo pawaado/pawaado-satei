@@ -13,6 +13,9 @@ const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
 const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
 const fixed={academy:'アクアバレルアカデミー',job:'オーブストライカー',attribute:'水',values:[50,50,50,50,50,50],candidateSkills:[]};
 const cases=[
+  {...fixed,id:'res-heavy',job:'重戦士',academy:'ブートレインアカデミー',exp:[2000,2000,2000,2000,2000],extraResistances:[{name:'対魔の盾',type:'魔法攻撃耐性',value:14},{name:'鉄人',type:'物理攻撃耐性',value:7},{name:'鉄人',type:'魔法攻撃耐性',value:7}]},
+  {...fixed,id:'res-priest',job:'僧侶',exp:[2000,1800,1600,1900,1200],extraResistances:[{name:'不屈の精神',type:'物理攻撃耐性',value:7},{name:'不屈の精神',type:'魔法攻撃耐性',value:7}]},
+  {...fixed,id:'res-mixed',job:'重戦士',academy:'ブートレインアカデミー',exp:[1300,1300,1300,2000,1300],extraResistances:[{name:'火事場の馬鹿力',type:'被ダメージ耐性',value:-4},{name:'超気合',type:'弱体化状態異常耐性',value:50},{name:'不朽の意志',type:'通常攻撃耐性',value:49}]},
   {...fixed,id:'cause-heavy-skew-0',job:'重戦士',academy:'ブートレインアカデミー',exp:[2000,1300,1300,1300,1300]},
   {...fixed,id:'cause-heavy-skew-1',job:'重戦士',academy:'ブートレインアカデミー',exp:[1300,2000,1300,1300,1300]},
   {...fixed,id:'cause-heavy-skew-2',job:'重戦士',academy:'ブートレインアカデミー',exp:[1300,1300,2000,1300,1300]},
@@ -62,6 +65,16 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('hp-')){
+    text=patchWorker(text,mode.slice(3));
+    replace("  const lifeTopActions=[];","  const lifeTopActions=[];");
+    replace("for(let i=0;i<normalActions.length&&i<branch;i++){","for(let i=0;i<normalActions.length;i++){");
+    replace("  let all;\n  if(!lifeTopActions.length){","  currentHpActions.sort(mixedActionSort);\n  const hpBase=mixedMergeActions(normalActions,currentHpActions);\n  let all;\n  if(!lifeTopActions.length){");
+    replace("const comparison=mixedMergeActions(normalActions,setCandidates,branch);","const comparison=mixedMergeActions(hpBase,setCandidates,branch);");
+    replace("all=mixedMergeActions(normalActions,hpActions);","all=mixedMergeActions(hpBase,hpActions);");
+    replace("}else all=normalActions;","}else all=hpBase;");
+    return text;
+  }
   if(mode.startsWith('rescue-')||mode.startsWith('lean-rescue-')){
     const lean=mode.startsWith('lean-');
     const count=Number(mode.split('-').at(-1));
@@ -311,6 +324,17 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_NEXT){
+      const F='joint-fixed3800+forecast+branch+memo',G='lean-rescue-100';
+      const modes=['fixed7600',F,G,'hp-'+F,'hp-'+G];
+      const rows={};
+      for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('NEXT_RESULT '+JSON.stringify({id:s.id,mode,ms:r.ms,result:r.result}));fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));}
+      if(['cause-heavy-int','random-priest-1'].includes(s.id)){
+        const ref=await run('',s,'fixed7600',[]);const keys=ref.trace.path.map(st=>st.key);
+        console.log('NEXT_REFERENCE '+JSON.stringify({id:s.id,path:ref.trace.path,result:ref.result}));
+        for(const mode of modes.slice(1)){const probe=await run('',s,mode,keys);assert.deepEqual(probe.result,rows[mode].result);const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],rank:st.ranks.find(r=>r.key===keys[st.step])||null,retained:st.retained}));console.log('NEXT_TRACE '+JSON.stringify({id:s.id,mode,losses,result:probe.result}));}
+      }return;
+    }
     if(process.env.BEAM_LEAN){
       const modes=['fixed7600','fixed3800','joint-fixed3800+forecast+branch+resources+memo+stop','joint-fixed3800+forecast+branch+memo+stop','joint-fixed3800+forecast+branch+resources+memo','joint-fixed3800+forecast+branch+memo','lean-rescue-100','lean-rescue-300'];
       const rows={};
