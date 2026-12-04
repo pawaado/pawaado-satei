@@ -13,6 +13,14 @@ const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
 const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
 const fixed={academy:'アクアバレルアカデミー',job:'オーブストライカー',attribute:'水',values:[50,50,50,50,50,50],candidateSkills:[]};
 const cases=[
+  {...fixed,...{"id":"cause-heavy-int","job":"重戦士","academy":"ブートレインアカデミー","exp":[1300,1300,1300,2000,1300]}},
+  {...fixed,...{"id":"cause-heavy-balanced","job":"重戦士","academy":"ブートレインアカデミー","exp":[1300,1300,1300,1300,1300]}},
+  {...fixed,...{"id":"cause-milestone-before","values":[50,50,79,79,50,50],"exp":[1000,1000,1000,1000,1000]}},
+  {...fixed,...{"id":"cause-milestone-after","values":[50,50,80,80,50,50],"exp":[1000,1000,1000,1000,1000]}},
+  {...fixed,...{"id":"cause-hp-owned","job":"僧侶","values":[90,60,90,70,80,80],"exp":[1300,1300,1300,1300,1300],"selectedSupers":[{"name":"タフネス","level":2}]}},
+  {...fixed,...{"id":"cause-hp-control","job":"僧侶","values":[90,60,90,70,80,80],"exp":[1300,1300,1300,1300,1300]}},
+  {...fixed,...{"id":"cause-candidate","exp":[1300,1300,1300,1300,1300],"candidateSkills":[{"name":"ラピッドスクリュー","level":1,"hint":1}]}},
+  {...fixed,...{"id":"cause-candidate-control","exp":[1300,1300,1300,1300,1300]}},
   {...fixed,...{"id":"random-priest-1","job":"僧侶","exp":[1630,1950,1250,1810,1740],"values":[87,55,100,72,80,76]}},
   {...fixed,...{"id":"random-orb-1","job":"オーブストライカー","exp":[1450,1880,1920,2000,1360],"values":[101,65,122,115,79,84]}},
   {...fixed,...{"id":"random-bow-1","job":"弓使い","exp":[1770,1500,1920,620,1490],"values":[92,112,60,104,79,85]}},
@@ -306,12 +314,14 @@ async function main(){
     }
     if(process.env.BEAM_DIAGNOSTIC){
       const mode=process.env.BEAM_DIAGNOSTIC;
-      const reference=await run('',s,'factor-4',[]);
+      const refs=[];for(const m of ['factor-4','fixed7600','joint-fixed3800+forecast+branch+resources+memo+stop']){const r=await run('',s,m,[]);refs.push({mode:m,...r});}
+      refs.sort((a,b)=>b.result.score-a.result.score);const reference=refs[0];
+      console.log('REFERENCE_COMPARE '+JSON.stringify(refs.map(r=>({mode:r.mode,score:r.result.score,ms:r.ms,cost:r.result.cost}))));
       const keys=reference.trace.path.map(st=>st.key);
       console.log('WINNING_PATH '+JSON.stringify({id:s.id,score:reference.result.score,cost:reference.result.cost,items:reference.result.items,path:reference.trace.path}));
       const probe=await run('',s,mode,keys);
       const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],retained:st.retained,rank:st.ranks?.find(r=>r.key===keys[st.step])||null}));
-      const result={id:s.id,mode,reference:reference.result,probe:probe.result,losses,trace:probe.trace};
+      const result={id:s.id,mode,referenceMode:reference.mode,reference:reference.result,probe:probe.result,losses,trace:probe.trace};
       console.log('WINNER_TRACE '+JSON.stringify({id:s.id,mode,score:probe.result.score,cost:probe.result.cost,items:probe.result.items,losses}));
       fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(result,null,2));
       return;
