@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-mask-perf', './skill_master.js?v=20261204-mask-perf');
+importScripts('./data.js?v=20261204-mask-perf2', './skill_master.js?v=20261204-mask-perf2');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -1304,6 +1304,7 @@ function __applyWorkerPayload(payload){
     }
 
     clearCalcCaches();
+    clearMixedSearchCaches(); // cached action eligibility and costs depend on payload configuration
     hpByLifeCache.clear();
     bitsKeyCache.clear();
     bitsKeyCache.set(EMPTY_BITS,'0');
