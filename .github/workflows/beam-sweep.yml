@@ -13,6 +13,30 @@ jobs:
         case: [max-priest, max-magic-warrior]
         mode: [factor-1, factor-2, factor-3, factor-4, factor-5, factor-6, factor-7]
         include:
+          - case: cause-heavy-int
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-heavy-balanced
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-milestone-before
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-milestone-after
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-hp-owned
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-hp-control
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-candidate
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
+          - case: cause-candidate-control
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+            diagnostic: 'yes'
           - case: max-heavy
             mode: 'rescue-100'
           - case: max-heavy
@@ -50,7 +74,8 @@ jobs:
       - run: node scripts/beam-sweep.cjs
         env:
           BEAM_CASE_ID: ${{ matrix.case }}
-          BEAM_SINGLE: ${{ matrix.mode }}
+          BEAM_SINGLE: ${{ matrix.diagnostic != 'yes' && matrix.mode || '' }}
+          BEAM_DIAGNOSTIC: ${{ matrix.diagnostic == 'yes' && matrix.mode || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
