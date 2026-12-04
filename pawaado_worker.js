@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-sousui-madan', './skill_master.js?v=20261204-sousui-madan');
+importScripts('./data.js?v=20261204-search-perf', './skill_master.js?v=20261204-search-perf');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -185,6 +185,7 @@ const MIXED_MAX_STEPS=90;
 let mixedBasicOptionCache=new Map();
 let mixedHpDeltaCache=new Map();
 let mixedSpecialTemplateCache=new Map();
+let mixedHpSpecialTemplateCache=new Map();
 let mixedLimitsCache=null;
 let mixedHpDependentMetaCache=null;
 
@@ -522,6 +523,7 @@ function clearMixedSearchCaches(){
   mixedBasicOptionCache.clear();
   mixedHpDeltaCache.clear();
   mixedSpecialTemplateCache.clear();
+  mixedHpSpecialTemplateCache.clear();
   mixedLimitsCache=null;
 }
 
@@ -750,13 +752,15 @@ function mixedSpecialTemplatesAtHp(hp){
     if(op) templates.push({op:{...op,kind:'special'},mode:5,bit:specialBit(i)});
   }
   mixedSpecialTemplateCache.set(key,templates);
+  mixedHpSpecialTemplateCache.set(key,templates.filter(t=>specialOptionIsHpDependent(t.op)));
   return templates;
 }
 
-function mixedSpecialActionsAtHp(st,exp,hp){
+function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
   const actions=[];
   const active=st.bits??EMPTY_BITS;
-  for(const t of mixedSpecialTemplatesAtHp(hp)){
+  const templates=mixedSpecialTemplatesAtHp(hp);
+  for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
     if(t.mode===1){
       if((active&(t.lowerBit|t.upperBit))!==EMPTY_BITS) continue;
     }else if(t.mode===2){
@@ -877,8 +881,7 @@ function mixedCandidateActions(st,exp){
       const futureHp=currentHpForLife(lifeOp.to);
       const futureState={...st,levels:st.levels.slice()};
       futureState.levels[0]=lifeOp.to;
-      const futureSpecials=mixedSpecialActionsAtHp(futureState,exp,futureHp)
-        .filter(op=>op.isHpDependent);
+      const futureSpecials=mixedSpecialActionsAtHp(futureState,exp,futureHp,true);
       const setCandidates=[];
       for(const hpOp of futureSpecials){
         const combinedCost=addCost(st.cost,addCost(lifeOp.cost,hpOp.cost));
@@ -1133,6 +1136,9 @@ function optimizeMixedAsync(exp){
         if(better(ns,best)) best=ns;
         expanded++;
       }
+      // Expanded states remain reachable through prev. Only their chosen items are needed.
+      // Drop the full action list to avoid retaining every unchosen candidate in ancestors.
+      st._mixedActions=null;
     }
 
     if(!expanded) break;
