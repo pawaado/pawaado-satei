@@ -33,7 +33,7 @@ async function run(parallel,p=payload){
   let response;
   const c=await load(msg=>{response=msg;});
   const start=performance.now();
-  await c.onmessage({data:{type:'calculate',payload:{...p,parallelProjection:parallel}}});
+  await c.onmessage({data:{type:'calculate',payload:{...p,parallelProjection:parallel,parallelProjectionStrict:parallel&&p.exp.reduce((a,b)=>a+b,0)>=5000}}});
   if(response?.type!=='result')throw Error(response?.message||'no result');
   return {ms:Math.round(performance.now()-start),result:JSON.parse(JSON.stringify(response.result))};
 }
@@ -42,8 +42,8 @@ async function main(){
   const before=[],after=[];
   const cases=[
     {...payload,exp:[300,400,350,500,350]},
-    {...payload,exp:[350,400,350,500,350],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
-    {...payload,academy:'ブートレインアカデミー',job:'重戦士',exp:[500,500,500,500,500]}
+    {...payload,exp:[1200,1200,1200,1200,1200],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
+    {...payload,academy:'ブートレインアカデミー',job:'重戦士',exp:[1200,1200,1200,1200,1200]}
   ];
   for(const p of cases){const a=await run(false,p),b=await run(true,p);assert.deepEqual(a.result,b.result);}
   for(let i=0;i<3;i++){

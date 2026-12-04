@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-single-parallel', './skill_master.js?v=20261204-single-parallel');
+importScripts('./data.js?v=20261204-single-parallel2', './skill_master.js?v=20261204-single-parallel2');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -1201,7 +1201,7 @@ function createProjectionWorker(url,payload){
 async function optimizeMixedParallel(exp,payload){
   const pool=[];
   const search=mixedSearchSteps(exp);
-  let step=search.next();
+  let step=search.next(),parallelBatches=0;
   try{
     // Start child workers only for a large frontier. The coordinator is the third lane.
     while(!step.done){
@@ -1225,7 +1225,9 @@ async function optimizeMixedParallel(exp,payload){
               throw new Error('invalid projection result');
           }
           for(let i=0;i<groups.length;i++)for(let j=0;j<groups[i].length;j++)groups[i][j]._mixedProjected=scores[i][j];
+          parallelBatches++;
         }catch(error){
+          if(payload.parallelProjectionStrict)throw error;
           // Preserve the original search and locally evaluate any remaining states.
           for(const w of pool)w.close();
           pool.length=0;
@@ -1239,6 +1241,7 @@ async function optimizeMixedParallel(exp,payload){
       // Keep the same global stable ranking and frontier width.
       step=search.next(mixedPrune(next,limit,exp));
     }
+    if(payload.parallelProjectionStrict&&!parallelBatches)throw new Error('no parallel frontier evaluated');
     return step.value;
   }finally{for(const w of pool)w.close();}
 }
