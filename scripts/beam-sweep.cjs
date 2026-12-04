@@ -13,6 +13,10 @@ const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
 const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
 const fixed={academy:'アクアバレルアカデミー',job:'オーブストライカー',attribute:'水',values:[50,50,50,50,50,50],candidateSkills:[]};
 const cases=[
+  {...fixed,id:'cause-heavy-skew-0',job:'重戦士',academy:'ブートレインアカデミー',exp:[2000,1300,1300,1300,1300]},
+  {...fixed,id:'cause-heavy-skew-1',job:'重戦士',academy:'ブートレインアカデミー',exp:[1300,2000,1300,1300,1300]},
+  {...fixed,id:'cause-heavy-skew-2',job:'重戦士',academy:'ブートレインアカデミー',exp:[1300,1300,2000,1300,1300]},
+  {...fixed,id:'cause-heavy-skew-4',job:'重戦士',academy:'ブートレインアカデミー',exp:[1300,1300,1300,1300,2000]},
   {...fixed,...{"id":"cause-heavy-int","job":"重戦士","academy":"ブートレインアカデミー","exp":[1300,1300,1300,2000,1300]}},
   {...fixed,...{"id":"cause-heavy-balanced","job":"重戦士","academy":"ブートレインアカデミー","exp":[1300,1300,1300,1300,1300]}},
   {...fixed,...{"id":"cause-milestone-before","values":[50,50,79,79,50,50],"exp":[1000,1000,1000,1000,1000]}},
@@ -306,6 +310,13 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_ABLATION){
+      const flags=['forecast','branch','resources','memo','stop'];
+      const modes=['fixed7600','fixed3800','joint-fixed3800+'+flags.join('+'),...flags.map(f=>'joint-fixed3800+'+flags.filter(x=>x!==f).join('+'))];
+      const rows={};
+      for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('ABLATION '+JSON.stringify({id:s.id,mode,ms:r.ms,score:r.result.score,cost:r.result.cost,items:r.result.items}));fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));}
+      return;
+    }
     if(process.env.BEAM_SINGLE){
       const mode=process.env.BEAM_SINGLE,rows=[];
       for(let i=0;i<3;i++){rows.push(await run('',s,mode));console.log('SINGLE_TRIAL '+JSON.stringify({id:s.id,mode,trial:i,ms:rows[i].ms,result:rows[i].result}));fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));}
