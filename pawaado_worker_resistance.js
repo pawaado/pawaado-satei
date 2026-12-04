@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261204-template-perf',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261204-mask-perf',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
@@ -147,9 +147,12 @@ function aggregateResistancePercent(type,sources){
 function resistanceScoreForBits(bits,candidateBits=0n,candidateLevels={}){
   // 候補技の取得Lvが変化したときも耐性圧縮を再計算する。
   const relevant=(bits??EMPTY_BITS)&resistanceRelevantMask();
-  const cacheKey=relevant.toString(36)+':'+(candidateBits||0n).toString(36)+':'+
+  // With no acquired candidate skill, no candidate levels can affect the resistance.
+  const cacheKey=workerSkillCandidates.length===0?relevant:
+    relevant.toString(36)+':'+(candidateBits||0n).toString(36)+':'+
     Object.entries(candidateLevels).map(([k,v])=>k+'-'+v).join('.');
-  if(resistanceScoreCache.has(cacheKey)) return resistanceScoreCache.get(cacheKey);
+  const cached=resistanceScoreCache.get(cacheKey);
+  if(cached!==undefined)return cached;
   let total=0;
   const byType=resistanceSourcesForBits(relevant,candidateBits,candidateLevels);
   for(const [type,sources] of byType){
