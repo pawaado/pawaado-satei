@@ -17,6 +17,10 @@ const cases=[
   {...fixed,id:'max-bow',job:'弓使い',exp:[2000,2000,2000,2000,2000]},
   {...fixed,id:'max-priest',job:'僧侶',exp:[2000,2000,2000,2000,2000]},
   {...fixed,id:'max-magic-warrior',job:'魔闘士',exp:[2000,2000,2000,2000,2000]},
+  {...fixed,id:'max-swordsman',academy:'ブートレインアカデミー',job:'剣士',exp:[2000,2000,2000,2000,2000]},
+  {...fixed,id:'max-heavy',academy:'ブートレインアカデミー',job:'重戦士',exp:[2000,2000,2000,2000,2000]},
+  {...fixed,id:'max-mage',academy:'ブートレインアカデミー',job:'魔法使い',exp:[2000,2000,2000,2000,2000]},
+  {...fixed,id:'max-dual',academy:'ブートレインアカデミー',job:'双剣士',exp:[2000,2000,2000,2000,2000]},
 
   {...fixed,id:'skew',exp:[2000,400,1800,500,1700]},
   {...fixed,id:'candidate',exp:[700,900,1100,1200,900],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
@@ -59,6 +63,7 @@ function patchWorker(text,mode){
     }
     if(mode==='bitset-adaptive-v2'||mode==='adaptive-v2')replace("  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){","  const top=arr[0],total=costSum(exp);\n  const remaining=Math.max(0,1-top.usedCost/Math.max(1,total));\n  const half=arr[Math.min(arr.length-1,Math.max(0,Math.floor(limit*0.5)-1))];\n  const quarter=arr[Math.min(arr.length-1,Math.max(0,Math.floor(limit*0.25)-1))];\n  const gap=(top._mixedProjected-half._mixedProjected)/Math.max(1,Math.abs(top._mixedProjected));\n  const tight=(quarter._mixedProjected-half._mixedProjected)/Math.max(1,Math.abs(top._mixedProjected));\n  const pressure=gap<0.009?1:gap<0.024?0.75:gap<0.045?0.55:0.4;\n  const budgetFloor=remaining>0.7?0.6:remaining>0.45?0.5:remaining>0.2?0.4:0.25;\n  const fraction=Math.max(pressure,budgetFloor,tight<0.001&&remaining>0.25?0.65:0);\n  const width=Math.min(limit,Math.max(Math.min(2000,limit),Math.ceil(limit*fraction)));\n  const out=new Map(),seen=new Set();\n  const primary=Math.floor(width*0.9);\n  function group(st){\n    let scarce=0;\n    for(let i=1;i<5;i++)if(exp[i]-st.cost[i]<exp[scarce]-st.cost[scarce])scarce=i;\n    return bitsKey(st.bits??EMPTY_BITS)+'|'+st.levels.map(v=>Math.floor(v/10)).join('.')+'|'+scarce+'|'+(st.candidateBits||0n).toString(36);\n  }\n  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(group(st));}\n  for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=group(st);if(seen.has(g))continue;seen.add(g);out.set(mixedStateKey(st),st);}\n  for(let i=0;i<arr.length&&out.size<width;i++){");
   }
+  if(mode==='fixed7600'||mode==='fixed3800')replace('const stateLimit=baseLimit;','const stateLimit='+(mode==='fixed7600'?7600:3800)+';');
   return text;
 }
 async function run(ref,scenario,mode='baseline'){
@@ -90,7 +95,7 @@ const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)
 async function main(){
   const report={commit:git('rev-parse','HEAD'),date:new Date().toISOString(),node:process.version,warning:'Experimental beam width reductions are not equivalent to the original search. No production changes.',cases:[],summary:{}};
   for(const s of cases){
-    const modes=['baseline','3800','adaptive-v2','bitset-adaptive-v2'];
+    const modes=['baseline','fixed7600','fixed3800','adaptive-v2'];
     const trials=s.id.startsWith('max')?3:1;
     const results={};
     for(const mode of modes){
