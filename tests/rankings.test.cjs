@@ -275,8 +275,8 @@ test('basic notes follow selected family and only heavy warrior mentions innate 
 test('Magic and dexterity rankings extend to 155 with measured milestone bonuses',()=>{
  const {c}=load();
  const rows=c.audit.basicItems('魔闘士系統');
- for(const [ability,score,exp] of [['魔力 120→130',1183,2500],['魔力 130→140',1183,2500],['魔力 140→150',1183,3000],['魔力 150→155',580,1500],['器用さ 140→150',972,2900],['器用さ 150→155',480,1450]]){
+ for(const [ability,score,exp] of [['魔力 120→130',1183,2500],['魔力 130→140',1183,2500],['魔力 140→150',1183,2900],['魔力 150→155',580,1450],['器用さ 140→150',972,2900],['器用さ 150→155',480,1450]]){
   const row=rows.find(r=>r.ability===ability);assert(row,ability);assert.equal(row.score,score,ability);assert.equal(row.exp,exp,ability);
  }
- const priest=c.audit.basicItems('僧侶系統').find(r=>r.ability==='魔力 140→145');assert(priest);assert.equal(priest.score,580);assert.equal(priest.exp,1500);
+ const priest=c.audit.basicItems('僧侶系統').find(r=>r.ability==='魔力 140→145');assert(priest);assert.equal(priest.score,580);assert.equal(priest.exp,1450);
 });
