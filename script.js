@@ -299,8 +299,7 @@ D.special.forEach((s,i)=>{
 });
 let isCalculating=false;
 let cancelRequested=false;
-let activeCalcWorker=null;
-let activeCalcWorkerReject=null;
+const activeCalcWorkers=new Map();
 
 class CalculationCancelledError extends Error{
   constructor(){
@@ -912,11 +911,7 @@ function ensureCancelButton(){
     if(!isCalculating || cancelRequested) return;
 
     cancelRequested=true;
-    if(activeCalcWorker){
-      const reject=activeCalcWorkerReject;
-      cleanupActiveWorker();
-      if(reject) reject(new CalculationCancelledError());
-    }
+    cleanupActiveWorker(new CalculationCancelledError());
     cancelBtn.disabled=false;
     cancelBtn.setAttribute('aria-disabled','false');
     cancelBtn.textContent='キャンセル中…';
@@ -986,68 +981,53 @@ function buildWorkerPayload(exp){
     }
   };
 }
-function cleanupActiveWorker(){
-  if(activeCalcWorker){
-    activeCalcWorker.terminate();
-    activeCalcWorker=null;
+function cleanupActiveWorker(error=new CalculationCancelledError()){
+  for(const [worker,reject] of activeCalcWorkers){
+    worker.onmessage=null;
+    worker.onerror=null;
+    worker.terminate();
+    reject(error);
   }
-  activeCalcWorkerReject=null;
-}
-function ensureActiveCalcWorker(){
-  if(activeCalcWorker) return activeCalcWorker;
-  if(typeof Worker==='undefined'){
-    throw new Error('このブラウザではWeb Workerを利用できません。');
-  }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261204-compact-state');
-  return activeCalcWorker;
+  activeCalcWorkers.clear();
 }
 async function optimizeAsync(exp){
   await yieldToBrowser();
-
+  throwIfCancelled();
   const payload=buildWorkerPayload(exp);
-
+  if(typeof Worker==='undefined')throw new Error('このブラウザではWeb Workerを利用できません。');
   return await new Promise((resolve,reject)=>{
-    const worker=ensureActiveCalcWorker();
-    activeCalcWorkerReject=reject;
-
+    const worker=new Worker('./pawaado_worker.js?v=20261204-exact-cut-parallel');
+    activeCalcWorkers.set(worker,reject);
     const finishRequest=()=>{
-      if(activeCalcWorkerReject===reject) activeCalcWorkerReject=null;
+      activeCalcWorkers.delete(worker);
       worker.onmessage=null;
       worker.onerror=null;
+      worker.terminate();
     };
-
-    worker.onmessage=(event)=>{
+    worker.onmessage=event=>{
       const data=event.data||{};
-
       if(data.type==='result'){
         finishRequest();
-        const result=data.result||{};
-        const items=Array.isArray(result.items)?result.items:[];
+        const result=data.result||{},items=Array.isArray(result.items)?result.items:[];
         resolve({
           cost:Array.isArray(result.cost)?result.cost:[0,0,0,0,0],
-          score:Number(result.score||0),
-          life:result.life??null,
-          items,
-          itemLen:Number(result.itemLen||items.length),
-          bits:specialItemsBits(items),
+          score:Number(result.score||0),life:result.life??null,items,
+          itemLen:Number(result.itemLen||items.length),bits:specialItemsBits(items),
           usedCost:Number(result.usedCost??costSum(result.cost||[0,0,0,0,0])),
           ownedHpDelta:Number(result.ownedHpDelta||0)
         });
       }else if(data.type==='error'){
         finishRequest();
         const err=new Error(data.message||'Worker内で計算エラーが発生しました。');
-        err.name=data.name||'WorkerError';
-        reject(err);
+        err.name=data.name||'WorkerError';reject(err);
       }
     };
-
-    worker.onerror=(event)=>{
+    worker.onerror=event=>{
       finishRequest();
-      cleanupActiveWorker();
       reject(new Error(event.message||'Workerの読み込みまたは実行に失敗しました。'));
     };
-
-    worker.postMessage({type:'calculate',payload});
+    try{worker.postMessage({type:'calculate',payload});}
+    catch(error){finishRequest();reject(error);}
   });
 }
 
@@ -1657,37 +1637,43 @@ async function calc(){
   result.innerHTML='';
 
   try{
-    const entries=[];
-    for(let index=0;index<sampleExps.length;index++){
-      throwIfCancelled();
-      const exp=sampleExps[index];
-      btn.textContent=sampleExps.length===1?'計算中':`${sampleLabel(index)} 計算中`;
-      const cacheKey=calcCacheKey(exp);
-      let candidate;
-      try{
-        candidate=getCachedResult(cacheKey);
-        if(!candidate){
-          candidate=await optimizeAsync(exp);
-          setCachedResult(cacheKey,candidate);
+    const entries=new Array(sampleExps.length);
+    // Each pattern is independent. Bound concurrency to two workers to limit mobile memory.
+    // Unknown / single-core environments retain sequential execution.
+    const concurrency=Math.min(sampleExps.length,
+      typeof navigator!=='undefined'&&Number(navigator.hardwareConcurrency)>=4?2:1);
+    let nextIndex=0,completed=0,failed=false;
+    const runLane=async()=>{
+      while(!failed&&nextIndex<sampleExps.length){
+        throwIfCancelled();
+        const index=nextIndex++,exp=sampleExps[index];
+        btn.textContent=sampleExps.length===1?'計算中':`${completed}/${sampleExps.length} 完了・計算中`;
+        const cacheKey=calcCacheKey(exp);
+        try{
+          let candidate=getCachedResult(cacheKey);
+          if(!candidate){
+            candidate=await optimizeAsync(exp);
+            throwIfCancelled();
+            if(failed)return;
+            setCachedResult(cacheKey,candidate);
+          }
+          entries[index]={index,exp,candidate,scoreGain:finalizeScore(candidate.score),isBest:false};
+        }catch(error){
+          if(failed)return;
+          if(sampleExps.length<2||!isCustomConstraintError(error)){
+            failed=true;
+            cleanupActiveWorker(error);
+            throw error;
+          }
+          entries[index]={index,exp,unavailable:true,reason:error.message,isBest:false};
         }
-      }catch(error){
-        if(sampleExps.length<2||!isCustomConstraintError(error))throw error;
-        // 条件に必要な経験点が足りないパターンだけ記録し、残りのパターンは計算を続ける。
-        entries.push({index,exp,unavailable:true,reason:error.message,isBest:false});
-        btn.textContent=`${index+1}/${sampleExps.length} 完了`;
+        completed++;
+        btn.textContent=`${completed}/${sampleExps.length} 完了`;
         await yieldToBrowser();
-        continue;
       }
-      entries.push({
-        index,
-        exp,
-        candidate,
-        scoreGain:finalizeScore(candidate.score),
-        isBest:false
-      });
-      btn.textContent=`${index+1}/${sampleExps.length} 完了`;
-      await yieldToBrowser();
-    }
+    };
+    await Promise.all(Array.from({length:concurrency},runLane));
+    throwIfCancelled();
 
     const achievable=entries.filter(entry=>!entry.unavailable);
     const maxScore=achievable.length?Math.max(...achievable.map(x=>x.scoreGain)):null;

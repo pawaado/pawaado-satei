@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261204-exact-cut-parallel', './skill_master.js?v=20261204-exact-cut-parallel');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -928,6 +928,37 @@ function mixedProjectedScore(st,exp,actions=null){
   return Number(st.score||0)+bonus;
 }
 
+function mixedSelectTopStates(arr,limit){
+  const compare=(a,b)=>{
+    const bp=b.st._mixedProjected,ap=a.st._mixedProjected;
+    if(bp!==ap)return bp-ap;
+    if(b.st.score!==a.st.score)return b.st.score-a.st.score;
+    return a.st.usedCost-b.st.usedCost||a.order-b.order;
+  };
+  if(limit<=0)return [];
+  const ranked=arr.map((st,order)=>({st,order}));
+  if(ranked.length>limit){
+    let lo=0,hi=ranked.length-1,rounds=0;
+    const target=limit-1;
+    // Deterministic quickselect with bounded work and full-sort fallback.
+    while(lo<hi){
+      if(++rounds>64){ranked.sort(compare);return ranked.slice(0,limit).map(x=>x.st);}
+      const pivot=ranked[lo+Math.floor((hi-lo)/2)];
+      let i=lo,j=hi;
+      while(i<=j){
+        while(compare(ranked[i],pivot)<0)i++;
+        while(compare(ranked[j],pivot)>0)j--;
+        if(i<=j){const t=ranked[i];ranked[i++]=ranked[j];ranked[j--]=t;}
+      }
+      if(target<=j)hi=j;
+      else if(target>=i)lo=i;
+      else break;
+    }
+    ranked.length=limit;
+  }
+  ranked.sort(compare);
+  return ranked.map(x=>x.st);
+}
 function mixedPrune(states,limit,exp){
   const arr=Array.from(states.values());
   for(const st of arr){
@@ -935,16 +966,12 @@ function mixedPrune(states,limit,exp){
       st._mixedProjected=mixedProjectedScore(st,exp,st._mixedActions||null);
     }
   }
-  arr.sort((a,b)=>{
-    const bp=b._mixedProjected;
-    const ap=a._mixedProjected;
-    if(bp!==ap) return bp-ap;
-    if(b.score!==a.score) return b.score-a.score;
-    return a.usedCost-b.usedCost;
-  });
+  // Select exactly the same top K as the stable full sort, without sorting
+  // states which cannot survive this existing beam's rank cutoff.
+  const ranked=mixedSelectTopStates(arr,limit);
   const out=new Map();
-  for(let i=0;i<arr.length&&out.size<limit;i++){
-    const st=arr[i];
+  for(let i=0;i<ranked.length&&out.size<limit;i++){
+    const st=ranked[i];
     const k=mixedStateKey(st);
     const old=out.get(k);
     if(!old||better(st,old)) out.set(k,st);

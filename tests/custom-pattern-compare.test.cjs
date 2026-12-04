@@ -12,7 +12,7 @@ const calcEnd=source.indexOf('function setupUsageModal(){',calcStart);
 assert(compStart>=0&&compEnd>compStart&&calcStart>=0&&calcEnd>calcStart);
 const code=source.slice(compStart,compEnd)+'\n'+source.slice(calcStart,calcEnd);
 const names=['筋力','敏捷','技術','知力','精神'];
-function createHarness(scores){
+function createHarness(scores,cores=1){
  const elems={};
  const el=id=>elems[id]??=( {id,disabled:false,isConnected:true,innerHTML:'',textContent:'',
    style:{setProperty(){},display:''}} );
@@ -20,7 +20,7 @@ function createHarness(scores){
  const expSamples=Object.keys(scores).map(n=>({筋力:String(n),敏捷:'0',技術:'0',知力:'0',精神:'0'}));
  const calls=[];
  const state={
-   console,Promise,Math,Number,String,Map,Set,Array,Object,JSON,
+   console,Promise,Math,Number,String,Map,Set,Array,Object,JSON,navigator:{hardwareConcurrency:cores},
    expSamples,expNames:names,plannedExp:Object.fromEntries(names.map(n=>[n,0])),
    document:{getElementById:el,querySelectorAll:()=>[calcBtn,cancelBtn],
     body:{classList:{add(){},remove(){}}}},
@@ -88,4 +88,12 @@ test('reasons are escaped when displayed as unavailable pattern details',async()
  await x.run();
  assert(x.result.innerHTML.includes('&lt;unsafe>'));
  assert(!x.result.innerHTML.includes('<unsafe>'));
+});
+
+test('parallel patterns preserve ranking and handle infeasible conditions',async()=>{
+ const x=createHarness({1:300,2:new Error('こだわり計算：筋力不足'),3:500},4);
+ await x.run();
+ assert.deepEqual(x.calls,[1,2,3]);
+ assert(x.result.innerHTML.includes('パターンB：条件達成不可'));
+ assert(x.result.innerHTML.indexOf('1位</td><td>パターンC')<x.result.innerHTML.indexOf('2位</td><td>パターンA'));
 });

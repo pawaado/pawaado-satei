@@ -5,6 +5,8 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const {performance}=require('node:perf_hooks');
+const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads');
+const os=require('node:os');
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
@@ -59,4 +61,36 @@ async function main(){
   fs.writeFileSync(path.join(root,'benchmark-result.json'),JSON.stringify(report,null,2)+'\n');
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Calculation benchmark (Node, not iPhone)\n\n| Scenario | Median ms | Baseline ms | Change % | Score |\n|---|---:|---:|---:|---:|\n'+report.cases.map(r=>'| '+[r.id,r.medianMs,r.baselineMedianMs??'—',r.changePct??'—',r.score].join(' | ')+' |').join('\n')+'\n');
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+function threadedRun(scenario){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(__filename,{workerData:scenario});
+    worker.once('message',resolve);
+    worker.once('error',reject);
+    worker.once('exit',code=>{if(code!==0)reject(Error('benchmark worker exited '+code));});
+  });
+}
+async function parallelBenchmark(){
+  const scenarios=[
+    {...cases[0],id:'parallel-A',exp:[2000,2000,2000,2000,2000]},
+    {...cases[0],id:'parallel-B',exp:[1900,2000,2000,2000,2000]}
+  ];
+  const sequential=[],parallel=[];
+  for(let trial=0;trial<3;trial++){
+    let a,b;
+    const serial=async()=>{const start=performance.now();const result=[];for(const s of scenarios)result.push(await threadedRun(s));return {ms:Math.round(performance.now()-start),result};};
+    const concurrent=async()=>{const start=performance.now();const result=await Promise.all(scenarios.map(threadedRun));return {ms:Math.round(performance.now()-start),result};};
+    if(trial%2===0){a=await serial();b=await concurrent();}else{b=await concurrent();a=await serial();}
+    assert.deepEqual(a.result.map(x=>x.result),b.result.map(x=>x.result),'parallel changed calculation results');
+    sequential.push(a.ms);parallel.push(b.ms);
+    console.log('PARALLEL_TRIAL '+JSON.stringify({trial:trial+1,sequential:a.ms,parallel:b.ms}));
+  }
+  const report={commit:git('rev-parse','HEAD'),date:new Date().toISOString(),logicalCpus:os.availableParallelism?.()??os.cpus().length,scenarios,sequentialMs:sequential,parallelMs:parallel,sequentialMedianMs:median(sequential),parallelMedianMs:median(parallel),resultParity:true};
+  report.changePct=Math.round((report.parallelMedianMs/report.sequentialMedianMs-1)*1000)/10;
+  fs.writeFileSync(path.join(root,'parallel-benchmark-result.json'),JSON.stringify(report,null,2)+'\n');
+  console.log('PARALLEL_BENCHMARK '+JSON.stringify(report));
+}
+if(!isMainThread){
+  run('',workerData).then(result=>parentPort.postMessage(result)).catch(error=>{throw error;});
+}else{
+  (process.argv.includes('--parallel')?parallelBenchmark():main()).catch(error=>{console.error(error);process.exitCode=1;});
+}
