@@ -50,6 +50,43 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('joint-')){
+    const flags=mode.slice(6).split('+'),base=flags.shift();
+    text=patchWorker(text,base);
+    const has=f=>flags.includes(f);
+    if(has('branch')){
+      replace('function mixedCandidateActions(st,exp){',
+        'function experimentalBranch(st,exp){const r=Math.max(0,1-st.usedCost/Math.max(1,costSum(exp)));return r>0.55?9:r>0.15?7:5;}\nfunction mixedCandidateActions(st,exp){');
+      replace('  const branch=MIXED_BRANCH_NORMAL;\n  const lifeTopActions=[];',
+        '  const branch=experimentalBranch(st,exp);\n  const lifeTopActions=[];');
+      replace('const selected=actions.slice(0,branch);','const selected=actions.slice(0,experimentalBranch(st,exp));');
+    }
+    if(has('forecast')||has('resources')){
+      if(has('resources')){
+        replace('const candidates=actions||mixedCandidateActions(st,exp);',
+          'const raw=actions||mixedCandidateActions(st,exp);\n  const rem=exp.map((n,i)=>Math.max(0,n-st.cost[i]));\n  const weights=rem.map((n,i)=>1+2*(1-n/Math.max(1,exp[i])));\n  const candidates=raw.map((op,i)=>({op,i,value:Number(op.gain||0)/Math.max(1,op.cost.reduce((sum,n,j)=>sum+n*weights[j],0))})).sort((a,b)=>b.value-a.value||a.i-b.i).map(x=>x.op);');
+      }
+      if(has('forecast')){
+        replace('  let bonus=0,used=0;\n  for(const op of candidates){',
+          '  let bonus=0,used=0,forecastBits=0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();\n  for(const op of candidates){');
+        replace('    for(let i=0;i<5;i++) remain[i]-=op.cost[i];\n    bonus+=Number(op.gain||0);',
+          '    const bits=op.bits??specialItemsBits(op.items);\n    const levels=(op.items||[]).filter(it=>it.type==="basic").map(it=>it.name);\n    if(op.kind==="basic")levels.push(op.name);\n    if(op.kind==="life_hp_set")levels.push("生命力");\n    if(op.kind==="dual")levels.push("器用さ");\n    if(op.kind==="candidate")levels.push(...Object.keys(op.requiredLevels||{}));\n    const entry=op.kind==="candidate"?op.candidateEntryId:null;\n    const cat=op.kind==="candidate"&&["必殺技","アクションスキル"].includes(op.candidateCategory)?op.candidateCategory:null;\n    if((bits&forecastBits)!==0n||levels.some(n=>forecastLevels.has(n))||(entry!=null&&forecastEntries.has(entry))||(cat&&forecastCategories.has(cat)))continue;\n    forecastBits|=bits;for(const n of levels)forecastLevels.add(n);if(entry!=null)forecastEntries.add(entry);if(cat)forecastCategories.add(cat);\n    for(let i=0;i<5;i++) remain[i]-=op.cost[i];\n    bonus+=Number(op.gain||0);');
+      }
+    }
+    if(has('memo')){
+      replace('function mixedProjectedScore(st,exp,actions=null){',
+        'const experimentalProjectionMemo=new Map();\nfunction mixedProjectedScore(st,exp,actions=null){\n  const memoKey=JSON.stringify([mixedStateKey(st),st.score,st.life,st.usedCost,st.candidateCategoryOwners||{},exp]);\n  if(experimentalProjectionMemo.has(memoKey))return experimentalProjectionMemo.get(memoKey);');
+      replace('  return Number(st.score||0)+bonus;\n}\n\nfunction mixedPrune',
+        '  const projected=Number(st.score||0)+bonus;\n  if(experimentalProjectionMemo.size>=24000)experimentalProjectionMemo.clear();\n  experimentalProjectionMemo.set(memoKey,projected);return projected;\n}\n\nfunction mixedPrune');
+    }
+    if(has('stop')){
+      replace('  for(let step=0;step<MIXED_MAX_STEPS;step++){\n    const next=new Map();',
+        '  let stagnant=0;\n  for(let step=0;step<MIXED_MAX_STEPS;step++){\n    const priorBest=best.score;\n    const next=new Map();');
+      replace('    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;',
+        '    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;\n    stagnant=best.score>priorBest?0:stagnant+1;\n    if(stagnant>=8)break;');
+    }
+    return text;
+  }
   if(mode==='3800'||mode==='2000'||mode==='diversity')replace('const stateLimit=baseLimit;','const stateLimit=Math.min(baseLimit,'+(mode==='2000'?2000:3800)+');');
   if(mode==='adaptive'){
     replace('  const stateLimit=baseLimit;','  let stateLimit=baseLimit;');
@@ -131,11 +168,12 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
       const anchor="    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;";
       const before="    globalThis.__beamLastRanks=[];const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
       const after="\n    __beamTrace.push({step:step+1,generated:next.size,retained:states.size,targetGenerated:traceBefore,targetRetained:__beamTraceTarget.map(k=>states.has(k)),ranks:globalThis.__beamLastRanks});";
-      const rankAnchor="  const out=new Map();";
+      const rankAnchor="    return a.usedCost-b.usedCost;\n  });\n";
       // Each worker variant has its own pruning implementation. Capture its actual sorted ranks
       // after projection sorting, without introducing new candidate evaluations.
       const pruneStart=worker.indexOf('function mixedPrune(states,limit,exp){');
-      const rankAt=worker.indexOf(rankAnchor,pruneStart);
+      const rankPos=worker.indexOf(rankAnchor,pruneStart);
+      const rankAt=rankPos<0?-1:rankPos+rankAnchor.length;
       if(pruneStart<0||rankAt<0)throw Error('trace rank anchor');
       worker=worker.slice(0,rankAt)+"  const wanted=new Set(globalThis.__beamTraceTarget);const tracked=[];for(let rank=0;rank<arr.length;rank++){const st=arr[rank];const k=mixedStateKey(st);if(wanted.has(k))tracked.push({key:k,rank:rank+1,projected:st._mixedProjected,score:st.score,cost:st.cost,levels:st.levels});}globalThis.__beamLastRanks=tracked;\n"+worker.slice(rankAt);
       const bestAnchor="  best.ownedHpDelta=ownedHpDependentBreakdown(best.life).total;";
@@ -154,7 +192,7 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   const payload={academy:scenario.academy,job:scenario.job,attribute:scenario.attribute,
     exp:scenario.exp,basicValues:Object.fromEntries(names.map((name,i)=>[name,scenario.values[i]])),
     basicOwned:scenario.basicOwned||{},basicHints:scenario.basicHints||{},specialState:scenario.specialState||[],selectedSupers:scenario.selectedSupers||[],
-    extraResistances:[],candidateSkills:scenario.candidateSkills,customConditions:scenario.customConditions||{}};
+    extraResistances:scenario.extraResistances||[],candidateSkills:scenario.candidateSkills,customConditions:scenario.customConditions||{}};
   await c.onmessage({data:{type:'calculate',payload}});
   const elapsed=performance.now()-initialized;
   if(response?.type!=='result')throw Error(response?.message||'Worker did not return a result');
@@ -169,7 +207,9 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['fixed7600','fixed3800','adaptive-v6','adaptive-v8-early12','adaptive-v8-early18','adaptive-v8-rank-floor'];
+    const modes=['fixed7600','fixed3800','adaptive-v6','adaptive-v8-early12','adaptive-v8-early18','adaptive-v8-rank-floor',
+      'joint-fixed3800+forecast','joint-fixed3800+branch','joint-fixed3800+resources','joint-fixed3800+memo','joint-fixed7600+memo','joint-fixed3800+stop',
+      'joint-fixed3800+forecast+branch+resources+memo+stop','joint-fixed7600+forecast+branch+resources+memo+stop','joint-adaptive-v8-early18+forecast+branch+resources+memo+stop'];
     const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
     const results={};
     for(const mode of modes){
@@ -179,6 +219,7 @@ async function main(){
       results[mode]={ms:rows.map(x=>x.ms),medianMs:median(rows.map(x=>x.ms)),result:rows[0].result};
     }
     const base=results.fixed7600;
+    for(const width of ['fixed7600','fixed3800'])assert.deepEqual(results['joint-'+width+'+memo'].result,results[width].result,'memo changed '+width+' result');
     const canonical=r=>({cost:r.cost,items:r.items.map(x=>JSON.stringify(x)).sort(),life:r.life,ownedHpDelta:r.ownedHpDelta});
     const row={id:s.id,input:s,results:{}};
     for(const mode of modes){
@@ -196,7 +237,7 @@ async function main(){
       assert.deepEqual(reference.result,base.result,'trace changed reference');
       const keys=reference.trace.path.map(st=>st.key);
       row.trace={reference:reference.trace.path,modes:{}};
-      for(const mode of modes){
+      for(const mode of modes.filter(m=>!m.startsWith('joint-')||m.includes('+forecast+branch'))){
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,results[mode].result,'trace changed result');
         row.trace.modes[mode]=probe.trace;
