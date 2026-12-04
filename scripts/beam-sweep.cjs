@@ -13,6 +13,10 @@ const source=(ref,file)=>ref?git('show',ref+':'+file):read(file);
 const names=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
 const fixed={academy:'アクアバレルアカデミー',job:'オーブストライカー',attribute:'水',values:[50,50,50,50,50,50],candidateSkills:[]};
 const cases=[
+  {...fixed,...{"id":"random-priest-1","job":"僧侶","exp":[1630,1950,1250,1810,1740],"values":[87,55,100,72,80,76]}},
+  {...fixed,...{"id":"random-orb-1","job":"オーブストライカー","exp":[1450,1880,1920,2000,1360],"values":[101,65,122,115,79,84]}},
+  {...fixed,...{"id":"random-bow-1","job":"弓使い","exp":[1770,1500,1920,620,1490],"values":[92,112,60,104,79,85]}},
+  {...fixed,...{"id":"random-magic-1","job":"魔闘士","exp":[1800,1220,1670,1980,1710],"values":[90,65,108,95,79,83]}},
   {...fixed,id:'priest-skew-new',job:'僧侶',exp:[2000,1800,1600,1900,1200]},
   {...fixed,id:'bow-high-new',job:'弓使い',exp:[1600,1900,1700,800,1300],values:[80,90,50,100,65,80]},
   {...fixed,id:'max-candidate-new',exp:[2000,2000,2000,2000,2000],candidateSkills:[{name:'ラピッドスクリュー',level:1,hint:1}]},
@@ -86,6 +90,11 @@ function patchWorker(text,mode){
     if(from<0||to<0)throw Error('v4 anchor');
     text=text.slice(0,from)+"  const norm=Math.max(1,Math.abs(top._mixedProjected));\n  const near=arr[Math.min(arr.length-1,2999)],far=arr[Math.min(arr.length-1,5499)];\n  const local=(near._mixedProjected-far._mixedProjected)/norm;\n  const dense=gap<0.026&&local<0.006;\n  const broad=dense&&remaining>=0.09;\n  const width=Math.min(limit,broad?5500:remaining<0.055?2000:gap>0.045?3000:remaining<0.09?3000:3800);\n"+text.slice(to);
   }
+  if(mode==='adaptive-v6'){
+    text=patchWorker(text,'adaptive-v4');
+    replace("  const primary=Math.floor(width*0.9);","  const primary=Math.floor(width*(remaining>0.25?0.7:0.9));");
+    replace("  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(group(st));}\n  for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=group(st);if(seen.has(g))continue;seen.add(g);out.set(mixedStateKey(st),st);}","  function resourceGroup(st){return st.cost.map((c,i)=>Math.floor(8*c/Math.max(1,exp[i]))).join('.')+'|'+Math.floor(st.levels[0]/10)+'|'+Math.floor(st.levels[2]/10);}\n  const counts=new Map();\n  for(let i=0;i<primary&&i<arr.length;i++){const st=arr[i];out.set(mixedStateKey(st),st);seen.add(group(st));const g=resourceGroup(st);counts.set(g,(counts.get(g)||0)+1);}\n  if(remaining>0.25)for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=resourceGroup(st),n=counts.get(g)||0;if(n>=5)continue;counts.set(g,n+1);out.set(mixedStateKey(st),st);seen.add(group(st));}\n  for(let i=primary;i<arr.length&&out.size<width;i++){const st=arr[i],g=group(st);if(seen.has(g))continue;seen.add(g);out.set(mixedStateKey(st),st);}");
+  }
   return text;
 }
 async function run(ref,scenario,mode='baseline'){
@@ -119,8 +128,8 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['fixed7600','fixed3800','adaptive-v2','adaptive-v3-late','mid-B','adaptive-v4'];
-    const trials=s.id.startsWith('max')?3:1;
+    const modes=['fixed7600','fixed3800','adaptive-v4','adaptive-v6'];
+    const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
     const results={};
     for(const mode of modes){
       const rows=[];
