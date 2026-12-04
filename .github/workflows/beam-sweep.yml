@@ -10,8 +10,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [max-heavy, max-priest-high-new, max-priest, max-magic-warrior]
-        mode: [fixed7600, fixed3800, 'joint-fixed3800+forecast+branch+resources+memo+stop']
+        case: [max-priest, max-magic-warrior]
+        mode: [factor-1, factor-2, factor-3, factor-4, factor-5, factor-6, factor-7]
+        include:
+          - case: max-heavy
+            mode: 'rescue-100'
+          - case: max-heavy
+            mode: 'rescue-300'
+          - case: max-heavy
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+          - case: max-priest-high-new
+            mode: 'rescue-100'
+          - case: max-priest-high-new
+            mode: 'rescue-300'
+          - case: max-priest-high-new
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+          - case: max-magic-warrior
+            mode: 'rescue-100'
+          - case: max-magic-warrior
+            mode: 'rescue-300'
+          - case: max-magic-warrior
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
+          - case: max-priest
+            mode: 'rescue-100'
+          - case: max-priest
+            mode: 'rescue-300'
+          - case: max-priest
+            mode: 'joint-fixed3800+forecast+branch+resources+memo+stop'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -25,7 +50,7 @@ jobs:
       - run: node scripts/beam-sweep.cjs
         env:
           BEAM_CASE_ID: ${{ matrix.case }}
-          BEAM_DIAGNOSTIC: ${{ matrix.mode }}
+          BEAM_SINGLE: ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
