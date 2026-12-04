@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [max, max-bow, max-priest, max-magic-warrior, max-swordsman, max-heavy, max-mage, max-dual, max-candidate-new, max-priest-high-new, max-constraint-new, priest-hp, priest-skew-new, cause-heavy-int, cause-heavy-balanced, cause-heavy-skew-0, cause-heavy-skew-1, cause-heavy-skew-2, cause-heavy-skew-4, cause-milestone-before, cause-milestone-after, zero-resource-new, low-exp-new, random-orb-1, random-magic-1, random-priest-1, random-bow-1, owned-hints]
+        case: [max, max-bow, max-priest, max-magic-warrior, max-swordsman, max-heavy, max-mage, max-dual, max-candidate-new, max-priest-high-new, max-constraint-new, priest-hp, priest-skew-new, cause-heavy-int, cause-heavy-balanced, cause-heavy-skew-0, cause-heavy-skew-1, cause-heavy-skew-2, cause-heavy-skew-4, cause-milestone-before, cause-milestone-after, zero-resource-new, low-exp-new, random-orb-1, random-magic-1, random-priest-1, random-bow-1, owned-hints, res-heavy, res-priest, res-mixed]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -24,7 +24,7 @@ jobs:
       - run: node scripts/beam-sweep.cjs
         env:
           BEAM_CASE_ID: ${{ matrix.case }}
-          BEAM_LEAN: 'yes'
+          BEAM_NEXT: 'yes'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
