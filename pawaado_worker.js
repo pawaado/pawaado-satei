@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-stable-merge', './skill_master.js?v=20261204-stable-merge');
+importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -553,7 +553,16 @@ function mixedInitialLevels(){
 }
 
 function mixedLevelsKey(levels){
-  return levels.map(v=>Number(v).toString(36)).join('.');
+  // Six byte-sized unsigned integers fit exactly in a 48-bit Number.
+  // A colon distinguishes fallback from every packed base-36 integer.
+  if(levels.length!==6)return 'x:'+levels.map(v=>Number(v).toString(36)).join('.');
+  let packed=0;
+  for(let i=0;i<6;i++){
+    const v=Number(levels[i]);
+    if(!Number.isInteger(v)||v<0||v>255)return 'x:'+levels.map(v=>Number(v).toString(36)).join('.');
+    packed=packed*256+v;
+  }
+  return packed.toString(36);
 }
 
 function mixedStateKey(st){

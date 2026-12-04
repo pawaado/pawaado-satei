@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261204-stable-merge',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261204-compact-state',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
@@ -187,7 +187,7 @@ function simpleResistanceContext(active){
   if(ctx===undefined){
     // Bounded cache; eviction can only require recomputation, never alter scores.
     if(simpleResistanceDeltaCache.size>=4096)simpleResistanceDeltaCache.clear();
-    ctx={bits,base:undefined,deltas:new Map()};
+    ctx={bits,base:undefined,deltas:new Map(),actions:new WeakMap()};
     simpleResistanceDeltaCache.set(bits,ctx);
   }
   return ctx;
@@ -261,16 +261,23 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
     source=replaceOnce(
       source,
 `    out.push(op0);`,
-`    let gain=op0.gain;
-    if(t.resistanceBits!==EMPTY_BITS){
-      if(workerSkillCandidates.length===0){
-        if(simpleCtx===null)simpleCtx=simpleResistanceContext(active);
-        gain=(Number(op0.score||0)-t.nominalResistance)+simpleResistanceDelta(simpleCtx,t.resistanceBits);
-      }else{
-        gain=dynamicSpecialGainForBits(active,opBits,op0.items,Number(op0.score||0),st.candidateBits||0n,st.candidateLevels||{});
-      }
+`    if(t.resistanceBits===EMPTY_BITS){
+      if(op0.gain>0)out.push(op0);
+      continue;
     }
-    if(gain<=0) continue;
+    if(workerSkillCandidates.length===0){
+      if(simpleCtx===null)simpleCtx=simpleResistanceContext(active);
+      let resolved=simpleCtx.actions.get(op0);
+      if(resolved===undefined){
+        const gain=(Number(op0.score||0)-t.nominalResistance)+simpleResistanceDelta(simpleCtx,t.resistanceBits);
+        resolved=gain<=0?null:gain===op0.gain?op0:{...op0,gain,score:gain,efficiency:gain/Math.max(1,op0.costSum)};
+        simpleCtx.actions.set(op0,resolved);
+      }
+      if(resolved!==null)out.push(resolved);
+      continue;
+    }
+    const gain=dynamicSpecialGainForBits(active,opBits,op0.items,Number(op0.score||0),st.candidateBits||0n,st.candidateLevels||{});
+    if(gain<=0)continue;
     out.push(gain===op0.gain?op0:{...op0,gain,score:gain,efficiency:gain/Math.max(1,op0.costSum)});`,
       'dynamic special gain v2'
     );
