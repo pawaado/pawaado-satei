@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261204-afford-bitset', './skill_master.js?v=20261204-afford-bitset');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -730,6 +730,30 @@ function mixedDualAction(st,exp){
   };
 }
 
+const mixedCostBitsets=new WeakMap();
+function mixedAffordableBitset(templates){
+  let index=mixedCostBitsets.get(templates);
+  if(index!==undefined)return index;
+  const words=Math.ceil(templates.length/32);
+  if(!words||words>16||templates.some(t=>t.op.cost.some(v=>!Number.isInteger(v)||v<0||v>8192))){
+    mixedCostBitsets.set(templates,null);return null;
+  }
+  const dimensions=[];
+  for(let i=0;i<5;i++){
+    const order=templates.map((t,n)=>({n,c:t.op.cost[i]})).sort((a,b)=>a.c-b.c);
+    const max=order[order.length-1].c;
+    const table=new Uint32Array((max+1)*words);
+    let n=0;
+    for(let r=0;r<=max;r++){
+      if(r)table.copyWithin(r*words,(r-1)*words,r*words);
+      while(n<order.length&&order[n].c<=r){const bit=order[n++].n;table[r*words+(bit>>>5)]|=1<<(bit&31);}
+    }
+    dimensions.push({max,table});
+  }
+  index={words,dimensions};
+  mixedCostBitsets.set(templates,index);
+  return index;
+}
 function mixedSpecialTemplatesAtHp(hp){
   const key=String(hp);
   const cached=mixedSpecialTemplateCache.get(key);
@@ -795,7 +819,20 @@ function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
   const r0=exp[0]-st.cost[0],r1=exp[1]-st.cost[1],r2=exp[2]-st.cost[2],
     r3=exp[3]-st.cost[3],r4=exp[4]-st.cost[4];
   const templates=mixedSpecialTemplatesAtHp(hp);
-  for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
+  const rows=hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates;
+  const ix=!hpOnly&&r0>=0&&r1>=0&&r2>=0&&r3>=0&&r4>=0&&Number.isFinite(r0+r1+r2+r3+r4)?mixedAffordableBitset(rows):null;
+  let affordable=rows;
+  if(ix){
+    const d=ix.dimensions,n=ix.words;
+    const a=Math.min(d[0].max,Math.floor(r0))*n,b=Math.min(d[1].max,Math.floor(r1))*n,c=Math.min(d[2].max,Math.floor(r2))*n,e=Math.min(d[3].max,Math.floor(r3))*n,f=Math.min(d[4].max,Math.floor(r4))*n;
+    const t0=d[0].table,t1=d[1].table,t2=d[2].table,t3=d[3].table,t4=d[4].table;
+    affordable=[];
+    for(let j=0;j<n;j++){
+      let bits=t0[a+j]&t1[b+j]&t2[c+j]&t3[e+j]&t4[f+j];
+      while(bits){const bit=bits&-bits;affordable.push(rows[j*32+31-Math.clz32(bit)]);bits^=bit;}
+    }
+  }
+  for(const t of affordable){
     if(t.excluded)continue;
     const op0=t.op,c=op0.cost;
     if(c[0]>r0||c[1]>r1||c[2]>r2||c[3]>r3||c[4]>r4)continue;
