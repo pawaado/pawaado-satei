@@ -7,6 +7,10 @@ permissions:
   contents: read
 jobs:
   sweep:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [max, max-bow, max-priest, max-magic-warrior, max-swordsman, max-heavy, max-mage, max-dual, skew, candidate, heavy, priest-hp, bow, mage, dual, constraint, owned-hints, seeded-0, seeded-1, seeded-2, seeded-3, seeded-4, seeded-5]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -18,10 +22,12 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/beam-sweep.cjs
+        env:
+          BEAM_CASE_ID: ${{ matrix.case }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: beam-sweep-result
+          name: beam-sweep-${{ matrix.case }}
           path: beam-sweep-result.json
           retention-days: 90
           if-no-files-found: warn
