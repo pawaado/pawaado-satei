@@ -50,6 +50,27 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('rollout-')){
+    const base=mode.slice(8);
+    text=patchWorker(text,base==='joint'? 'joint-fixed3800+forecast+branch+resources+memo+stop':base);
+    const start=text.indexOf('function mixedProjectedScore(st,exp,actions=null){');
+    const end=text.indexOf('\nfunction mixedPrune',start);
+    if(start<0||end<0)throw Error('rollout anchor');
+    // Greedy legal continuation: update the actual state and regenerate actions after each choice.
+    // No claim of optimality; bounded to three steps to measure overhead.
+    text=text.slice(0,start)+`function mixedProjectedScore(st,exp,actions=null){
+      let cursor=st;
+      for(let depth=0;depth<3;depth++){
+        const ops=depth===0&&actions?actions:mixedCandidateActions(cursor,exp);
+        const op=ops.find(o=>!o.hpPriorityPenalty&&Number(o.gain)>0&&o.cost.every((n,i)=>cursor.cost[i]+n<=exp[i]));
+        if(!op)break;
+        cursor=mixedApplyAction(cursor,op);
+      }
+      return Number(cursor.score||0);
+    }
+`+text.slice(end);
+    return text;
+  }
   if(mode.startsWith('joint-')){
     const flags=mode.slice(6).split('+'),base=flags.shift();
     text=patchWorker(text,base);
@@ -207,7 +228,7 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['fixed7600','fixed3800','adaptive-v6','adaptive-v8-early12','adaptive-v8-early18','adaptive-v8-rank-floor',
+    const modes=['rollout-fixed3800','rollout-fixed7600','rollout-joint','fixed7600','fixed3800','adaptive-v6','adaptive-v8-early12','adaptive-v8-early18','adaptive-v8-rank-floor',
       'joint-fixed3800+forecast','joint-fixed3800+branch','joint-fixed3800+resources','joint-fixed3800+memo','joint-fixed7600+memo','joint-fixed3800+stop',
       'joint-fixed3800+forecast+branch+resources+memo+stop','joint-fixed7600+forecast+branch+resources+memo+stop','joint-adaptive-v8-early18+forecast+branch+resources+memo+stop'];
     const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
@@ -231,13 +252,13 @@ async function main(){
       st.cases++;if(delta< -1e-8)st.lower++;else if(delta>1e-8)st.higher++;else st.sameScore++;
       if(sameResult)st.exact++;if(sameBuild)st.sameBuild++;st.worstLoss=Math.max(st.worstLoss,-delta);st.totalMs+=r.medianMs;st.baselineMs+=base.medianMs;
     }
-    if(s.id==='max-priest'||s.id==='max-priest-high-new'){
+    if(s.id==='max-priest'||s.id==='max-priest-high-new'||s.id==='max-magic-warrior'){
       // Separate diagnostic runs: no trace instrumentation in measured timings.
       const reference=await run('',s,'fixed7600',[]);
       assert.deepEqual(reference.result,base.result,'trace changed reference');
       const keys=reference.trace.path.map(st=>st.key);
       row.trace={reference:reference.trace.path,modes:{}};
-      for(const mode of modes.filter(m=>!m.startsWith('joint-')||m.includes('+forecast+branch'))){
+      for(const mode of modes.filter(m=>!m.startsWith('joint-')||m.includes('+forecast+branch')||s.id==='max-magic-warrior')){
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,results[mode].result,'trace changed result');
         row.trace.modes[mode]=probe.trace;
