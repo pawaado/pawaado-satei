@@ -1,0 +1,33 @@
+name: Experimental beam sweep
+on:
+  pull_request:
+    paths: ['scripts/beam-sweep.cjs','.github/workflows/beam-sweep.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [max, max-bow, max-priest, max-magic-warrior, max-swordsman, max-heavy, max-mage, max-dual, skew, candidate, heavy, priest-hp, bow, mage, dual, constraint, owned-hints, seeded-0, seeded-1, seeded-2, seeded-3, seeded-4, seeded-5, priest-skew-new, bow-high-new, max-candidate-new, max-priest-high-new, max-constraint-new, zero-resource-new, low-exp-new, random-priest-1, random-orb-1, random-bow-1, random-magic-1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/beam-sweep.cjs
+        env:
+          BEAM_CASE_ID: ${{ matrix.case }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beam-sweep-${{ matrix.case }}
+          path: beam-sweep-result.json
+          retention-days: 90
+          if-no-files-found: warn
