@@ -50,6 +50,56 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('factor-')){
+    const mask=Number(mode.slice(7));
+    text=patchWorker(text,'joint-fixed3800+forecast+branch+resources+memo+stop');
+    const start=text.indexOf('function mixedProjectedScore(st,exp,actions=null){');
+    const end=text.indexOf('\nfunction mixedPrune',start);
+    if(start<0||end<0)throw Error('factor anchor');
+    text=text.slice(0,start)+`function mixedProjectedScore(st,exp,actions=null){
+      const mask=${mask}, refresh=!!(mask&4), synergy=!!(mask&2), dedup=!!(mask&1);
+      const memoKey=JSON.stringify([mixedStateKey(st),st.score,st.life,st.usedCost,st.candidateCategoryOwners||{},exp]);
+      if(experimentalProjectionMemo.has(memoKey))return experimentalProjectionMemo.get(memoKey);
+      function ranked(state,ops){
+        const weights=exp.map((n,i)=>1+2*state.cost[i]/Math.max(1,n));
+        return ops.map((op,i)=>({op,i,value:Number(op.gain||0)/Math.max(1,op.cost.reduce((sum,n,j)=>sum+n*weights[j],0))})).sort((a,b)=>b.value-a.value||a.i-b.i).map(x=>x.op);
+      }
+      const initial=ranked(st,actions||mixedCandidateActions(st,exp));
+      let cursor=st,bonus=0,used=0,bits=0n,cbits=0n;
+      const levels=new Set(),entries=new Set(),cats=new Set(),taken=new Set();
+      const identity=o=>JSON.stringify([o.kind,o.name,o.to,o.toDex,o.toLevel,o.candidateEntryId,o.candidateLevel,(o.bits??specialItemsBits(o.items)).toString(),o.items]);
+      while(used<10){
+        const pool=refresh?ranked(cursor,mixedCandidateActions(cursor,exp)):initial;
+        const actual=synergy&&!refresh?new Map(mixedCandidateActions(cursor,exp).map(o=>[identity(o),o])):null;
+        let selected=null;
+        for(const raw of pool){
+          const key=identity(raw);
+          if(!refresh&&taken.has(key))continue;
+          const op=actual?actual.get(key):raw;
+          if(!op||op.hpPriorityPenalty||op.cost.some((n,i)=>cursor.cost[i]+n>exp[i]))continue;
+          const b=op.bits??specialItemsBits(op.items),cb=op.candidateBit||0n;
+          const ls=(op.items||[]).filter(it=>it.type==='basic').map(it=>it.name);
+          if(op.kind==='basic')ls.push(op.name);
+          if(op.kind==='life_hp_set')ls.push('生命力');
+          if(op.kind==='dual')ls.push('器用さ');
+          if(op.kind==='candidate')ls.push(...Object.keys(op.requiredLevels||{}));
+          const entry=op.kind==='candidate'?op.candidateEntryId:null;
+          const cat=op.kind==='candidate'&&['必殺技','アクションスキル'].includes(op.candidateCategory)?op.candidateCategory:null;
+          if(!refresh&&((b&bits)!==0n||ls.some(n=>levels.has(n))||(entry!=null&&entries.has(entry))||(cat&&cats.has(cat))))continue;
+          if(dedup&&((cb&cbits)!==0n||(!refresh&&(b&(cursor.bits||0n))!==0n)))continue;
+          selected=op;taken.add(key);bits|=b;cbits|=cb;ls.forEach(n=>levels.add(n));if(entry!=null)entries.add(entry);if(cat)cats.add(cat);break;
+        }
+        if(!selected)break;
+        bonus+=Number(selected.gain||0);used++;
+        cursor=refresh||synergy?mixedApplyAction(cursor,selected):{...cursor,cost:addCost(cursor.cost,selected.cost)};
+      }
+      const projected=Number(st.score||0)+bonus;
+      if(experimentalProjectionMemo.size>=24000)experimentalProjectionMemo.clear();
+      experimentalProjectionMemo.set(memoKey,projected);return projected;
+    }
+`+text.slice(end);
+    return text;
+  }
   if(mode.startsWith('rollout-')){
     const base=mode.slice(8);
     text=patchWorker(text,base==='joint'? 'joint-fixed3800+forecast+branch+resources+memo+stop':base);
@@ -228,9 +278,7 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
-    const modes=['rollout-fixed3800','rollout-fixed7600','rollout-joint','fixed7600','fixed3800','adaptive-v6','adaptive-v8-early12','adaptive-v8-early18','adaptive-v8-rank-floor',
-      'joint-fixed3800+forecast','joint-fixed3800+branch','joint-fixed3800+resources','joint-fixed3800+memo','joint-fixed7600+memo','joint-fixed3800+stop',
-      'joint-fixed3800+forecast+branch+resources+memo+stop','joint-fixed7600+forecast+branch+resources+memo+stop','joint-adaptive-v8-early18+forecast+branch+resources+memo+stop'];
+    const modes=['fixed7600','fixed3800','joint-fixed3800+memo','joint-fixed7600+memo','joint-fixed3800+forecast+branch+resources+memo+stop',...Array.from({length:7},(_,i)=>'factor-'+(i+1))];
     const trials=(s.id.startsWith('max')||s.id==='random-priest-1')?3:1;
     const results={};
     for(const mode of modes){
