@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261204-affordable-index', './skill_master.js?v=20261204-affordable-index');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -730,6 +730,34 @@ function mixedDualAction(st,exp){
   };
 }
 
+// A cost index filters out unaffordable templates while preserving original order.
+const mixedCostIndexes=new WeakMap();
+function mixedAffordableTemplates(templates,r0,r1,r2,r3,r4){
+  let indexes=mixedCostIndexes.get(templates);
+  if(!indexes){
+    indexes=Array.from({length:5},(_,i)=>{
+      const order=templates.map((t,n)=>({n,c:t.op.cost[i]})).sort((a,b)=>a.c-b.c);
+      return {order,cache:new Map()};
+    });
+    mixedCostIndexes.set(templates,indexes);
+  }
+  let bestCount=templates.length,best=null;
+  for(let i=0;i<5;i++){
+    const r=i===0?r0:i===1?r1:i===2?r2:i===3?r3:r4;
+    const ix=indexes[i],order=ix.order;
+    if(r>=order[order.length-1]?.c)continue;
+    let lo=0,hi=order.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(order[mid].c<=r)lo=mid+1;else hi=mid;}
+    if(lo<bestCount){bestCount=lo;best=ix;if(!lo)return [];}
+  }
+  if(!best||bestCount>templates.length*0.75)return templates;
+  let rows=best.cache.get(bestCount);
+  if(!rows){
+    rows=best.order.slice(0,bestCount).sort((a,b)=>a.n-b.n).map(x=>templates[x.n]);
+    best.cache.set(bestCount,rows);
+  }
+  return rows;
+}
 function mixedSpecialTemplatesAtHp(hp){
   const key=String(hp);
   const cached=mixedSpecialTemplateCache.get(key);
@@ -795,7 +823,8 @@ function mixedSpecialActionsAtHp(st,exp,hp,hpOnly=false){
   const r0=exp[0]-st.cost[0],r1=exp[1]-st.cost[1],r2=exp[2]-st.cost[2],
     r3=exp[3]-st.cost[3],r4=exp[4]-st.cost[4];
   const templates=mixedSpecialTemplatesAtHp(hp);
-  for(const t of hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):templates){
+  const rows=hpOnly?mixedHpSpecialTemplateCache.get(String(hp)):mixedAffordableTemplates(templates,r0,r1,r2,r3,r4);
+  for(const t of rows){
     if(t.excluded)continue;
     const op0=t.op,c=op0.cost;
     if(c[0]>r0||c[1]>r1||c[2]>r2||c[3]>r3||c[4]>r4)continue;
