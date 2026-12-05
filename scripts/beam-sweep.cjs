@@ -77,6 +77,17 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('conflict-')||mode.startsWith('wide-')){
+    const prefix=mode.split('-')[0];
+    text=patchWorker(text,mode.slice(prefix.length+1));
+    if(prefix==='conflict'){
+      replace('    forecastBits|=bits;','    if((conflictBitsFor(bits)&forecastBits)!==0n)continue;\n    forecastBits|=bits;');
+    }
+    if(prefix==='wide'){
+      replace('const selected=actions.slice(0,experimentalBranch(st,exp));','const selected=actions.slice(0,experimentalBranch(st,exp)+3);');
+    }
+    return text;
+  }
   if(mode.startsWith('resforecast-')){
     text=patchWorker(text,mode.slice(12));
     replace('function mixedProjectedScore(st,exp,actions=null){',`const forecastResistanceMeta=new WeakMap();
@@ -383,6 +394,14 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_CAUSE){
+      const G='lean-rescue-100',both='resforecast-singlehp-'+G;
+      const modes=['fixed7600',G,both,'conflict-'+both,'wide-'+both,'wide-conflict-'+both];
+      const rows={};
+      for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost}));}
+      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
+      return;
+    }
     if(process.env.BEAM_GAP){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,both];
