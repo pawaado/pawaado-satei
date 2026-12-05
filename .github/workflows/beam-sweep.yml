@@ -1,0 +1,34 @@
+name: Experimental beam sweep
+on:
+  pull_request:
+    paths: ['scripts/beam-sweep.cjs','.github/workflows/beam-sweep.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [gap-heavy-none, gap-heavy-magic, gap-heavy-physical, gap-heavy-iron, gap-heavy-magic-pair, gap-heavy-all, gap-heavy-life-90, gap-heavy-life-100, gap-heavy-life-110, gap-priest-life-80, gap-priest-life-90, gap-priest-life-100, cause-heavy-int, res-mixed, random-priest-1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/beam-sweep.cjs
+        env:
+          BEAM_CASE_ID: ${{ matrix.case }}
+          BEAM_CAUSE: 'yes'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beam-sweep-${{ matrix.case }}
+          path: beam-sweep-result.json
+          retention-days: 90
+          if-no-files-found: warn
