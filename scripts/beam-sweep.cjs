@@ -371,6 +371,20 @@ async function main(){
   const selected=process.env.BEAM_CASE_ID?cases.filter(s=>s.id===process.env.BEAM_CASE_ID):cases;
   if(!selected.length)throw Error('No matching cases');
   for(const s of selected){
+    if(process.env.BEAM_GAP){
+      const G='lean-rescue-100',both='resforecast-singlehp-'+G;
+      const modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,both,'lean-rescue-300','factor-4'];
+      const rows={};
+      for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('GAP_RESULT '+JSON.stringify({id:s.id,mode,ms:r.ms,score:r.result.score,cost:r.result.cost,items:r.result.items}));}
+      const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
+      const ref=await run('',s,best,[]),keys=ref.trace.path.map(st=>st.key);
+      const probe=await run('',s,both,keys);
+      assert.deepEqual(probe.result,rows[both].result);
+      const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],ranks:st.ranks}));
+      console.log('GAP_TRACE '+JSON.stringify({id:s.id,best,gap:rows[best].result.score-rows[both].result.score,reference:ref.trace.path,losses}));
+      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify({rows,best,reference:ref,probe,losses},null,2));
+      return;
+    }
     if(process.env.BEAM_RESFORECAST){
       const G='lean-rescue-100',modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,'resforecast-singlehp-'+G];
       const rows={};
