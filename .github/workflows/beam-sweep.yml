@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [max-magic-warrior, max-constraint-new, max-swordsman, cause-milestone-after, max-heavy, cause-heavy-int, cause-heavy-balanced, random-priest-1, max, max-priest, max-priest-high-new, low-exp-new, cause-heavy-skew-0, max-candidate-new, cause-heavy-skew-1, random-bow-1, priest-skew-new, res-heavy, cause-heavy-skew-4, cause-heavy-skew-2, max-mage, zero-resource-new, priest-hp, max-bow, max-dual, owned-hints, random-magic-1, random-orb-1, res-priest, cause-milestone-before, res-mixed]
+        case: [gap-heavy-none, gap-heavy-magic, gap-heavy-physical, gap-heavy-iron, gap-heavy-magic-pair, gap-heavy-all, gap-heavy-life-90, gap-heavy-life-100, gap-heavy-life-110, gap-priest-life-80, gap-priest-life-90, gap-priest-life-100, cause-heavy-int, res-mixed, random-priest-1]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
