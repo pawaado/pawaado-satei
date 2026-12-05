@@ -407,7 +407,20 @@ async function main(){
       const modes=['fixed7600',G,'conflict-'+both,'wide-conflict-'+both];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost}));}
-      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
+      const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
+      const reference=await run('',s,best,[]);
+      assert.deepEqual(reference.result,rows[best].result);
+      const keys=reference.trace.path.map(st=>st.key);
+      const comparisons={};
+      for(const mode of modes.filter(m=>m.startsWith('conflict-')||m.startsWith('wide-conflict-'))){
+        if(rows[best].result.score-rows[mode].result.score<1e-7)continue;
+        const probe=await run('',s,mode,keys);
+        assert.deepEqual(probe.result,rows[mode].result);
+        const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],ranks:st.ranks}));
+        comparisons[mode]={gap:rows[best].result.score-rows[mode].result.score,losses,items:probe.result.items,cost:probe.result.cost};
+        console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
+      }
+      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify({rows,best,reference,comparisons},null,2));
       return;
     }
     if(process.env.BEAM_GAP){
