@@ -376,7 +376,7 @@ async function main(){
       const modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,both,'lean-rescue-300','factor-4'];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('GAP_RESULT '+JSON.stringify({id:s.id,mode,ms:r.ms,score:r.result.score,cost:r.result.cost,items:r.result.items}));}
-      const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
+      const best=['fixed7600',G].reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
       const ref=await run('',s,best,[]),keys=ref.trace.path.map(st=>st.key);
       const probe=await run('',s,both,keys);
       assert.deepEqual(probe.result,rows[both].result);
