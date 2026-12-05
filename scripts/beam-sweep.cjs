@@ -81,7 +81,15 @@ function patchWorker(text,mode){
     const prefix=mode.split('-')[0];
     text=patchWorker(text,mode.slice(prefix.length+1));
     if(prefix==='conflict'){
-      replace('    forecastBits|=bits;','    if((conflictBitsFor(bits)&forecastBits)!==0n)continue;\n    forecastBits|=bits;');
+      replace('function mixedProjectedScore(st,exp,actions=null){',`const forecastConflictCache=new Map();
+function forecastConflictBits(bits){
+  if(bits===0n)return 0n;
+  let mask=forecastConflictCache.get(bits);
+  if(mask===undefined){mask=conflictBitsFor(bits);forecastConflictCache.set(bits,mask);}
+  return mask;
+}
+function mixedProjectedScore(st,exp,actions=null){`);
+      replace('    forecastBits|=bits;','    if((forecastConflictBits(bits)&forecastBits)!==0n)continue;\n    forecastBits|=bits;');
     }
     if(prefix==='wide'){
       replace('const selected=actions.slice(0,experimentalBranch(st,exp));','const selected=actions.slice(0,experimentalBranch(st,exp)+3);');
@@ -396,7 +404,7 @@ async function main(){
   for(const s of selected){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
-      const modes=['fixed7600',G,both,'conflict-'+both,'wide-'+both,'wide-conflict-'+both];
+      const modes=['fixed7600',G,'conflict-'+both,'wide-conflict-'+both];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost}));}
       fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify(rows,null,2));
