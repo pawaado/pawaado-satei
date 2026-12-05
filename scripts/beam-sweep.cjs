@@ -58,6 +58,18 @@ const cases=[
   {...fixed,id:'constraint',exp:[800,1000,1200,1400,1000],customConditions:{basicRules:{魔力:{value:80,mode:'above'},生命力:{value:60,mode:'below'}}}},
   {...fixed,id:'owned-hints',exp:[900,900,1100,1300,900],specialState:[[13,{own:1,hint:0}],[15,{own:0,hint:2}]],basicHints:{魔力:2}},
 ];
+const heavyControl=cases.find(s=>s.id==='res-heavy');
+for(const [id,extraResistances] of [
+ ['gap-heavy-none',[]],
+ ['gap-heavy-magic',[heavyControl.extraResistances[0]]],
+ ['gap-heavy-physical',[heavyControl.extraResistances[1]]],
+ ['gap-heavy-iron',heavyControl.extraResistances.slice(1)],
+ ['gap-heavy-magic-pair',[heavyControl.extraResistances[0],heavyControl.extraResistances[2]]],
+ ['gap-heavy-all',heavyControl.extraResistances]
+])cases.push({...heavyControl,id,extraResistances});
+for(const life of [90,100,110])cases.push({...heavyControl,id:'gap-heavy-life-'+life,values:[life,50,50,50,50,50]});
+const priestControl=cases.find(s=>s.id==='random-priest-1');
+for(const life of [80,90,100])cases.push({...priestControl,id:'gap-priest-life-'+life,values:[life,...priestControl.values.slice(1)]});
 let seed=20261204;
 for(let i=0;i<6;i++){
   const exp=Array.from({length:5},()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return 300+seed%1701;});
@@ -373,7 +385,7 @@ async function main(){
   for(const s of selected){
     if(process.env.BEAM_GAP){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
-      const modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,both,'lean-rescue-300','factor-4'];
+      const modes=['fixed7600',G,'singlehp-'+G,'resforecast-'+G,both];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('GAP_RESULT '+JSON.stringify({id:s.id,mode,ms:r.ms,score:r.result.score,cost:r.result.cost,items:r.result.items}));}
       const best=['fixed7600',G].reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
