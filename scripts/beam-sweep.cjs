@@ -161,7 +161,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const precise=patchWorker(patchWorker(read('pawaado_worker.js'),'joint-fixed3800+forecast+branch+resources+memo+stop'),'conflict-resforecast');
     const a=precise.indexOf('function mixedProjectedScore(st,exp,actions=null){'),b=precise.indexOf('\nfunction mixedPrune',a);
     const fn=precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
-    replace('function mixedPrune(states,limit,exp){','const experimentalPreciseMemo=new Map();\n'+fn+'\nfunction mixedPrune(states,limit,exp){');
+    replace('function mixedPrune(states,limit,exp){','const forecastConflictCache=new Map();\nfunction forecastConflictBits(bits){if(bits===0n)return 0n;let mask=forecastConflictCache.get(bits);if(mask===undefined){mask=conflictBitsFor(bits);forecastConflictCache.set(bits,mask);}return mask;}\nconst experimentalPreciseMemo=new Map();\n'+fn+'\nfunction mixedPrune(states,limit,exp){');
     replace('  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){',`  const out=new Map();
   const reserve=Math.min(Math.floor(limit*0.1),${count});
   const start=Math.max(0,limit-reserve),end=Math.min(arr.length,limit*2);
