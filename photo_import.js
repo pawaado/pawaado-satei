@@ -741,7 +741,7 @@
     const box=el('photoInferenceNotes');if(!box)return;
     const items=[...new Set((notes||[]).filter(Boolean))];
     if(!items.length){box.hidden=true;box.replaceChildren();return;}
-    box.innerHTML='<strong>推定による補完</strong><ul>'+items.map(note=>'<li>'+escape(note)+'</li>').join('')+'</ul>';
+    box.innerHTML='<strong>推定による入力内容</strong><ul>'+items.map(note=>'<li>'+escape(note)+'</li>').join('')+'</ul>';
     box.hidden=false;
   }
   function openPreview(index){
