@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261207-inference-fill-5';
+  const PHOTO_IMPORT_BUILD='20261207-inference-fill-6';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -1690,7 +1690,15 @@
   }
   function jobFromText(raw){
     const cleaned=cleanCellText(raw).replace(/ジョブ/g,'');
-    const exact=JOBS.slice().sort((a,b)=>b.length-a.length).find(j=>cleaned.includes(normalize(j)));if(exact)return {job:exact,candidate:false,raw};
+    const exact=JOBS.slice().sort((a,b)=>b.length-a.length).find(j=>cleaned.includes(normalize(j)));
+    if(exact)return {job:exact,candidate:false,raw};
+    // OCRがジョブ名の途中までしか返さない場合も、3文字以上の連続一致で候補化する。
+    // 候補が複数なら確定せず、後段のアイコン・取得済みスキル照合に委ねる。
+    const partial=JOBS.filter(job=>{
+      const name=normalize(job);
+      return cleaned.length>=3&&(name.includes(cleaned)||cleaned.includes(name));
+    });
+    if(partial.length===1)return {job:partial[0],candidate:true,raw};
     const ranked=JOBS.map(job=>({job,d:distance(normalize(job),cleaned)})).sort((a,b)=>a.d-b.d);
     const best=ranked[0],second=ranked[1],limit=cleaned.length>=3?2:1;
     return best&&best.d<=limit&&(!second||best.d<second.d)?{job:best.job,candidate:true,raw}:{job:'',candidate:false,raw};
@@ -2664,7 +2672,7 @@
   async function readImages(images){
     const out={academy:'',job:'',attribute:'',exp:{},basic:{},specials:[],skills:[],supers:[],inferenceNotes:[],dualAttackLevel:null,dualAttackSeen:false,explicitPairMarks:{},trainingPatterns:[],warnings:[],dataScreens:0,abilityUpScreens:0};
     const modalBasicSamples=Object.fromEntries(BASICS.map(n=>[n,[]]));
-    const abilityUpIdentity={job:''};
+    const abilityUpIdentity={job:'',candidate:false};
     const dataIdentity={job:'',source:''};
     const recognizedSkills=new Set();
     const conflicts=new WeakMap();
@@ -2732,7 +2740,7 @@
         if(!knownTab&&!title.includes('能力アップ')&&!jobResult.job&&!enoughExp){out.warnings.push(`${i+1}枚目は対応画面を判別できませんでした。`);continue;}
         out.abilityUpScreens++;
         if(jobResult.candidate)out.warnings.push('ジョブの候補：'+jobResult.job+'（要確認）');
-        if(jobResult.job)abilityUpIdentity.job=jobResult.job;
+        if(jobResult.job){abilityUpIdentity.job=jobResult.job;abilityUpIdentity.candidate=!!jobResult.candidate;}
         EXPS.forEach((n,j)=>mergeField(out.exp,n,exp[j],n+'経験点'));
         // Basic stats are intentionally NOT read here. They come from 能力データ, which is stable across tabs.
       }
@@ -2781,20 +2789,31 @@
     if(abilityUpIdentity.job&&dataIdentity.job&&abilityUpIdentity.job!==dataIdentity.job){
       out.warnings.push(`ジョブの読み取り値が一致しません。能力アップ画面の文字判定（${abilityUpIdentity.job}）を優先しました。`);
     }
-    const directJob=abilityUpIdentity.job||(dataIdentity.source!=='icon'?dataIdentity.job:'');
+    const directJob=abilityUpIdentity.job&&!abilityUpIdentity.candidate?abilityUpIdentity.job:(dataIdentity.source!=='icon'?dataIdentity.job:'');
     const iconJob=dataIdentity.source==='icon'?dataIdentity.job:'';
+    const partialTextJob=abilityUpIdentity.candidate?abilityUpIdentity.job:'';
     let inferredJob='';
     if(directJob)out.job=directJob;
     else if(dataJobConflict)out.job=null;
-    else out.job=abilityUpIdentity.job||dataIdentity.job||'';
-    if(!directJob&&dataIdentity.source==='icon')out.job='';
+    else out.job='';
     if(directJob){
       out.job=directJob;
       if(skillHints.jobs.length===1&&skillHints.jobs[0]!==directJob){
         out.warnings.push('取得済み必殺技・アクションスキルとジョブの読み取り結果が一致しません。ジョブを確認してください。');
       }
     }else if(!dataJobConflict){
-      if(iconJob&&skillHints.jobs.length){
+      const evidenceJobs=[...new Set([...(iconJob?[iconJob]:[]),...(skillHints.jobs.length===1?skillHints.jobs:[])])];
+      if(partialTextJob){
+        if(evidenceJobs.length&&evidenceJobs.every(job=>job===partialTextJob)){
+          inferredJob=partialTextJob;
+          out.inferenceNotes.push('ジョブ：'+inferredJob+'（能力アップ画面の部分読み取りと他の情報から推定）');
+        }else if(!evidenceJobs.length){
+          inferredJob=partialTextJob;
+          out.inferenceNotes.push('ジョブ：'+inferredJob+'（能力アップ画面の部分読み取りから推定）');
+        }else{
+          out.warnings.push('ジョブ名の部分読み取りと他の情報が一致しません。ジョブを手動で確認してください。');
+        }
+      }else if(iconJob&&skillHints.jobs.length){
         if(skillHints.jobs.includes(iconJob)){
           inferredJob=iconJob;
           out.inferenceNotes.push('ジョブ：'+inferredJob+'（ジョブアイコン・取得済みスキルから推定）');
