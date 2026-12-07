@@ -158,7 +158,10 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const count=Number(mode.split('-').at(-1));
     text=patchWorker(text,lean?'joint-fixed3800+forecast+branch+memo':'joint-fixed3800+forecast+branch+resources+memo+stop');
     // Rescue ranking must use the same exclusion- and resistance-aware forecast as the active comparison.
-    const precise=patchWorker(patchWorker(read('pawaado_worker.js'),'joint-fixed3800+forecast+branch+resources+memo+stop'),'conflict-resforecast');
+    const preciseBase='joint-fixed3800+forecast+branch+resources+memo+stop';
+    // conflict-resforecast must retain an explicit forecast base: an empty suffix
+    // makes resforecast patch the unmodified worker and its candidates-loop anchor is absent.
+    const precise=patchWorker(patchWorker(read('pawaado_worker.js'),preciseBase),'conflict-resforecast-'+preciseBase);
     const a=precise.indexOf('function mixedProjectedScore(st,exp,actions=null){'),b=precise.indexOf('\nfunction mixedPrune',a);
     const fn=precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
     replace('function mixedPrune(states,limit,exp){','const forecastConflictCache=new Map();\nfunction forecastConflictBits(bits){if(bits===0n)return 0n;let mask=forecastConflictCache.get(bits);if(mask===undefined){mask=conflictBitsFor(bits);forecastConflictCache.set(bits,mask);}return mask;}\nconst experimentalPreciseMemo=new Map();\n'+fn+'\nfunction mixedPrune(states,limit,exp){');
