@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261207-inference-fill-2';
+  const PHOTO_IMPORT_BUILD='20261207-inference-fill-4';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -2770,7 +2770,9 @@
       out.inferenceNotes.push('属性：'+out.attribute+'（'+sources.join('・')+'から推定）');
     }else if(out.dataScreens){
       out.warnings.push(allAttributeHints.size>1
-        ? '属性固有スキルの読み取り結果が一致しません。属性を手動で確認してください。'
+        ? (attributeHints.size>1&&!skillHints.attributes.length
+          ? '属性攻撃の読み取りが一致しません。属性を手動で確認してください。'
+          : '属性固有スキルの読み取り結果が一致しません。属性を手動で確認してください。')
         : '属性マークを画像から読み取れませんでした。属性を手動で選択してください。');
     }
     // 能力アップ画面のジョブ名を直接読めた場合は最優先。読めない場合はアイコンと取得済みスキルを照合。
