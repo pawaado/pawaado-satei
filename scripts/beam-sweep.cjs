@@ -162,8 +162,12 @@ function mixedProjectedScore(st,exp,actions=null){`);
     // conflict-resforecast must retain an explicit forecast base: an empty suffix
     // makes resforecast patch the unmodified worker and its candidates-loop anchor is absent.
     const precise=patchWorker(read('pawaado_worker.js'),'conflict-resforecast-'+preciseBase);
+    const helperStart=precise.indexOf('const forecastResistanceMeta=new WeakMap();');
     const a=precise.indexOf('function mixedProjectedScore(st,exp,actions=null){'),b=precise.indexOf('\nfunction mixedPrune',a);
-    const fn=precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
+    if(helperStart<0||a<helperStart||b<0)throw Error('rescue precise helper extraction anchor');
+    const helpers=precise.slice(helperStart,a);
+    if(!helpers.includes('function forecastResistanceMask(op)'))throw Error('rescue resistance helper missing');
+    const fn=helpers+precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
     replace('function mixedPrune(states,limit,exp){','const forecastConflictCache=new Map();\nfunction forecastConflictBits(bits){if(bits===0n)return 0n;let mask=forecastConflictCache.get(bits);if(mask===undefined){mask=conflictBitsFor(bits);forecastConflictCache.set(bits,mask);}return mask;}\nconst experimentalPreciseMemo=new Map();\n'+fn+'\nfunction mixedPrune(states,limit,exp){');
     replace('  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){',`  const out=new Map();
   const reserve=Math.min(Math.floor(limit*0.1),${count});
