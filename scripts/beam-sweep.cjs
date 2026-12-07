@@ -123,7 +123,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     // Scope every anchor to mixedProjectedScore. The rescue evaluator deliberately
     // embeds a second copy of this function, so global replace() is ambiguous.
     const fnStart=text.indexOf('function mixedProjectedScore(st,exp,actions=null){');
-    const fnEnd=text.indexOf('\\nfunction mixedPrune',fnStart);
+    const fnEnd=text.indexOf('\nfunction mixedPrune',fnStart);
     if(fnStart<0||fnEnd<0)throw Error('resforecast function scope anchor');
     let fnBody=text.slice(fnStart,fnEnd);
     const replaceScoped=(pattern,makeReplacement,label)=>{
@@ -135,7 +135,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const uniqueAnchor=(source,pattern)=>{const m=[...source.matchAll(pattern)];if(m.length!==1)throw Error('anchor count '+m.length);return source.replace(pattern,'$1X');};
     assert.throws(()=>uniqueAnchor('',/^(\\s*)TARGET$/m),/anchor count 0/);
     assert.equal(uniqueAnchor('  TARGET',/^(\\s*)TARGET$/m),'  X');
-    assert.throws(()=>uniqueAnchor(' TARGET\\n TARGET',/^(\\s*)TARGET$/gm),/anchor count 2/);
+    assert.throws(()=>uniqueAnchor(' TARGET\n TARGET',/^(\\s*)TARGET$/gm),/anchor count 2/);
     replaceScoped(/^([ \\t]*)for\\(const op of candidates\\)\\{\\n/m,indent=>indent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};\\n'+indent+'for(const op of candidates){\\n','candidate loop');
     replaceScoped(/^([ \\t]*)bonus\\+=Number\\(op\\.gain\\|\\|0\\);/m,indent=>indent+`let gain=Number(op.gain||0);
     const mask=forecastResistanceMask(op);
