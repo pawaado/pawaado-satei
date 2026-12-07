@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261207-inference-fill-4';
+  const PHOTO_IMPORT_BUILD='20261207-inference-fill-5';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -2902,7 +2902,7 @@
       files.push(file);urls.push(URL.createObjectURL(file));seen.add(key);changed=true;
     }
     if(changed)selectionDirty=true;
-    renderPreviews();renderUncertain([]);
+    renderPreviews();renderUncertain([]);renderInferenceNotes([]);
     if(skipped&&files.length>=12)status('画像は12枚まで選べます。');
     else if(skipped)status(`${files.length}枚選択しました。重複した画像は追加していません。`);
     else status(files.length?`${files.length}枚選択しました。`:'');
