@@ -827,6 +827,17 @@ test('reset/calculation are locked during reading and detailed warnings survive 
 });
 
 
+
+test('inference notes render in their own box and clear when no inference was made',async()=>{
+ const {h,get,c}=setup();
+ c.__PAWAADO_IMPORT_PHOTO__=()=>{};
+ h.prepareUi(async()=>({abilityUpScreens:1,dataScreens:1,job:'剣士',attribute:'火属性',
+  inferenceNotes:['ジョブ：剣士（ジョブアイコンから推定）'],warnings:[],trainingPatterns:[]}),null);
+ await get('readPhotos').onclick();
+ assert.equal(get('photoInferenceNotes').hidden,false);
+ assert.match(get('photoInferenceNotes').innerHTML,/ジョブ：剣士/);
+});
+
 test('normal image import still preserves skills and training',async()=>{
  const {c,h,get}=setup();let imported=null,training=null;
  c.__PAWAADO_IMPORT_PHOTO__=value=>{imported=value;};
@@ -909,6 +920,8 @@ test('unknown or conflicting attribute marks do not trigger guessing',async()=>{
 
 test('exact acquired skill names provide unique job and attribute evidence',()=>{
  const {h}=setup();
+ const parsed=h.cellAbility('ラピッドスクリュー');
+ assert.deepEqual(Array.from(parsed.specials),['ラピッドスクリュー']);
  const evidence=h.skillEvidence(['ラピッドスクリュー']);
  assert.deepEqual(Array.from(evidence.jobs),['オーブストライカー']);
  assert.deepEqual(Array.from(evidence.attributes),['水属性']);
@@ -918,7 +931,7 @@ test('unreadable job and attribute are inferred from acquired skill and shown on
  h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
  const data=await h.readImages([
   {kind:'data',academy:'アクアバレルアカデミー',dataJob:''},
-  {job:'',exp:100}
+  {kind:'basic',job:'',exp:100}
  ]);
  assert.equal(data.job,'オーブストライカー');
  assert.equal(data.attribute,'水属性');
@@ -931,7 +944,7 @@ test('directly recognized job and attribute do not receive inference notes',asyn
  h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
  const data=await h.readImages([
   {kind:'data',dataJob:'オーブストライカー',attributeIcon:'水属性',academy:'アクアバレルアカデミー'},
-  {job:'オーブストライカー',exp:100}
+  {kind:'basic',job:'オーブストライカー',exp:100}
  ]);
  assert.equal(data.job,'オーブストライカー');
  assert.equal(data.attribute,'水属性');
