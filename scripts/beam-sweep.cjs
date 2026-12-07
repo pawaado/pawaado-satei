@@ -364,14 +364,14 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
       const anchor="    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;";
       const before="    globalThis.__beamLastRanks=[];const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
       const after="\n    __beamTrace.push({step:step+1,generated:next.size,retained:states.size,targetGenerated:traceBefore,targetRetained:__beamTraceTarget.map(k=>states.has(k)),ranks:globalThis.__beamLastRanks});";
-      const rankAnchor="    return a.usedCost-b.usedCost;\n  });\n";
-      // Each worker variant has its own pruning implementation. Capture its actual sorted ranks
-      // after projection sorting, without introducing new candidate evaluations.
+      // Capture ranks immediately after mixedPrune's projection sort. Use a stable
+      // structural anchor instead of comparator whitespace, which changed in this worker revision.
       const pruneStart=worker.indexOf('function mixedPrune(states,limit,exp){');
-      const rankPos=worker.indexOf(rankAnchor,pruneStart);
-      const rankAt=rankPos<0?-1:rankPos+rankAnchor.length;
-      if(pruneStart<0||rankAt<0)throw Error('trace rank anchor');
-      worker=worker.slice(0,rankAt)+"  const wanted=new Set(globalThis.__beamTraceTarget);const tracked=[];for(let rank=0;rank<arr.length;rank++){const st=arr[rank];const k=mixedStateKey(st);if(wanted.has(k))tracked.push({key:k,rank:rank+1,projected:st._mixedProjected,score:st.score,cost:st.cost,levels:st.levels});}globalThis.__beamLastRanks=tracked; if(true&&tracked.some(t=>t.rank>limit)){const probes=[...new Set([0,Math.min(limit-1,arr.length-1),...tracked.filter(t=>t.rank>limit).map(t=>t.rank-1)])];for(const i of probes){const st=arr[i];let cursor=st;const moves=[];for(let j=0;j<10;j++){const op=mixedCandidateActions(cursor,exp).find(o=>!o.hpPriorityPenalty&&o.gain>0&&o.cost.every((n,k)=>cursor.cost[k]+n<=exp[k]));if(!op)break;moves.push({kind:op.kind,name:op.name,gain:op.gain,cost:op.cost,items:op.items});cursor=mixedApplyAction(cursor,op);}tracked.push({diagnostic:true,rank:i+1,projected:st._mixedProjected,score:st.score,greedyScore:cursor.score,cost:st.cost,greedyCost:cursor.cost,moves});}}\n"+worker.slice(rankAt);
+      const outAnchor='  const out=new Map();';
+      const outPos=pruneStart<0?-1:worker.indexOf(outAnchor,pruneStart);
+      if(pruneStart<0||outPos<0)throw Error('trace prune output anchor');
+      const rankCode="  const wanted=new Set(globalThis.__beamTraceTarget);const tracked=[];for(let rank=0;rank<arr.length;rank++){const st=arr[rank];const k=mixedStateKey(st);if(wanted.has(k))tracked.push({key:k,rank:rank+1,projected:st._mixedProjected,score:st.score,cost:st.cost,levels:st.levels});}globalThis.__beamLastRanks=tracked; if(true&&tracked.some(t=>t.rank>limit)){const probes=[...new Set([0,Math.min(limit-1,arr.length-1),...tracked.filter(t=>t.rank>limit).map(t=>t.rank-1)])];for(const i of probes){const st=arr[i];let cursor=st;const moves=[];for(let j=0;j<10;j++){const op=mixedCandidateActions(cursor,exp).find(o=>!o.hpPriorityPenalty&&o.gain>0&&o.cost.every((n,k)=>cursor.cost[k]+n<=exp[k]));if(!op)break;moves.push({kind:op.kind,name:op.name,gain:op.gain,cost:op.cost,items:op.items});cursor=mixedApplyAction(cursor,op);}tracked.push({diagnostic:true,rank:i+1,projected:st._mixedProjected,score:st.score,greedyScore:cursor.score,cost:st.cost,greedyCost:cursor.cost,moves});}}\\n";
+      worker=worker.slice(0,outPos)+rankCode+worker.slice(outPos);
       const bestAnchor="  best.ownedHpDelta=ownedHpDependentBreakdown(best.life).total;";
       if(worker.split(anchor).length!==2||worker.split(bestAnchor).length!==2)throw Error('trace anchor');
       worker=worker.replace(anchor,()=>before+anchor+after).replace(bestAnchor,()=>bestAnchor+"\n  globalThis.__beamBestPath=[];for(let st=best;st;st=st.prev)globalThis.__beamBestPath.unshift({key:mixedStateKey(st),score:st.score,cost:st.cost,levels:st.levels,choice:st.choice});");
