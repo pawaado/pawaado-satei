@@ -2782,6 +2782,10 @@
     const directJob=abilityUpIdentity.job||(dataIdentity.source!=='icon'?dataIdentity.job:'');
     const iconJob=dataIdentity.source==='icon'?dataIdentity.job:'';
     let inferredJob='';
+    if(directJob)out.job=directJob;
+    else if(dataJobConflict)out.job=null;
+    else out.job=abilityUpIdentity.job||dataIdentity.job||'';
+    if(!directJob&&dataIdentity.source==='icon')out.job='';
     if(directJob){
       out.job=directJob;
       if(skillHints.jobs.length===1&&skillHints.jobs[0]!==directJob){
