@@ -13,11 +13,13 @@ function setup(){
   let failures=0;
   const c={console:{...console,warn(){}},Uint8Array,Uint8ClampedArray,setTimeout,clearTimeout,atob,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Image:class{set src(value){queueMicrotask(()=>{if(failures>0){failures--;this.onerror()}else this.onload()})}},document:{createElement:element,getElementById:get,querySelector:()=>element(),head:element(),documentElement:element(),addEventListener(){}}};
   c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'data.js'),'utf8'),c);
+  vm.runInContext(fs.readFileSync(path.join(root,'skill_master.js'),'utf8'),c);
   let source=process.env.PHOTO_SOURCE?fs.readFileSync(process.env.PHOTO_SOURCE,'utf8'):fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
   const hooks=`
-  window.h={jobFromText,profileIdentityOf,dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
-   stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
+  window.h={jobFromText,profileIdentityOf,skillEvidence,dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
+   stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||'',source:im.dataJob?'icon':''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],skills:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
    stubAbilityResults(fn){readAbilityCells=fn;},
+   stubNoAbilityUpJob(){jobOf=async()=>({job:''});},
     stubAttributeIcon(fn){dataAttributeByIcon=fn;},
    stubDataJobHeader(raw){dataJobByIcon=()=>'';textAt=async()=>({text:raw,confidence:99});},
    stubDataJobScores(scores){grayIconVector=()=>new Uint8Array(256);let i=0;byteMse=()=>Number(scores[i++]??99999);},
@@ -825,6 +827,17 @@ test('reset/calculation are locked during reading and detailed warnings survive 
 });
 
 
+
+test('inference notes render in their own box and clear when no inference was made',async()=>{
+ const {h,get,c}=setup();
+ c.__PAWAADO_IMPORT_PHOTO__=()=>{};
+ h.prepareUi(async()=>({abilityUpScreens:1,dataScreens:1,job:'剣士',attribute:'火属性',
+  inferenceNotes:['ジョブ：剣士（ジョブアイコンから推定）'],warnings:[],trainingPatterns:[]}),null);
+ await get('readPhotos').onclick();
+ assert.equal(get('photoInferenceNotes').hidden,false);
+ assert.match(get('photoInferenceNotes').innerHTML,/ジョブ：剣士/);
+});
+
 test('normal image import still preserves skills and training',async()=>{
  const {c,h,get}=setup();let imported=null,training=null;
  c.__PAWAADO_IMPORT_PHOTO__=value=>{imported=value;};
@@ -902,6 +915,40 @@ test('unknown or conflicting attribute marks do not trigger guessing',async()=>{
  const conflicting=await h.readImages([{kind:'data',dataJob:'剣士'},{job:'剣士',exp:100}]);
  assert.equal(conflicting.attribute,'');
  assert(conflicting.warnings.some(x=>x.includes('属性攻撃の読み取りが一致')));
+});
+
+
+test('exact acquired skill names provide unique job and attribute evidence',()=>{
+ const {h}=setup();
+ const parsed=h.cellAbility('ラピッドスクリュー');
+ assert.deepEqual(Array.from(parsed.specials),['ラピッドスクリュー']);
+ const evidence=h.skillEvidence(['ラピッドスクリュー']);
+ assert.deepEqual(Array.from(evidence.jobs),['オーブストライカー']);
+ assert.deepEqual(Array.from(evidence.attributes),['水属性']);
+});
+test('unreadable job and attribute are inferred from acquired skill and shown only in inference notes',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert.equal(data.attribute,'水属性');
+ assert(data.inferenceNotes.some(note=>note.includes('ジョブ：オーブストライカー')));
+ assert(data.inferenceNotes.some(note=>note.includes('属性：水属性')));
+ assert.equal(data.warnings.some(note=>note.includes('ジョブを画像から読み取れません')),false);
+});
+test('directly recognized job and attribute do not receive inference notes',async()=>{
+ const {h}=setup();h.stubReads();
+ h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
+ const data=await h.readImages([
+  {kind:'data',dataJob:'オーブストライカー',attributeIcon:'水属性',academy:'アクアバレルアカデミー'},
+  {kind:'basic',job:'オーブストライカー',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert.equal(data.attribute,'水属性');
+ assert.deepEqual(Array.from(data.inferenceNotes),[]);
 });
 
 test('green red and blue attribute icons map to wind fire and water',()=>{
