@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const PATCH_VERSION='20261204-compact-state';
+  const PATCH_VERSION='20261204-exact-cut-parallel';
   const D=window.PAWAADO_DATA;
   const resistanceTypes=Object.keys(D?.resistanceRules?.scorePerPercent||{});
   const superScoreRules=D?.superScoreRules||{};
@@ -139,7 +139,7 @@
     return false;
   }
 
-  // script.jsはWorkerを1個保持するため、外側はProxy Workerとして保持し、
+  // script.jsは独立した経験点パターンごとに最大2個のProxy Workerを保持し、
   // calculateごとに耐性対応Workerを新規作成する。これでSafariの古いWorker/キャッシュを跨がない。
   const NativeWorker=window.Worker;
   if(typeof NativeWorker==='function'){
