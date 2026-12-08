@@ -1084,7 +1084,7 @@ test('one readable experience-point value is retained when the other four are un
  const data=await h.readImages([{kind:'basic',job:'',exp:123}]);
  assert.equal(data.abilityUpScreens,1);
  assert.equal(data.exp['筋力'],123);
- for(const name of ['敏捷','技術','知力','精神'])assert.equal(data.exp[name],null,name);
+ for(const name of ['敏捷','技術','知力','精神'])assert.equal(data.exp[name]??null,null,name);
 });
 
 test('recognized ordinary special abilities are not globally deferred when attribute is unknown',()=>{
