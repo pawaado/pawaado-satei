@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261209-ability-prerequisites-5';
+  const PHOTO_IMPORT_BUILD='20261209-orb-normal-attack-job-gate-1';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -1040,28 +1040,33 @@
     return best<=.015;
   }
 
-  // 通常攻撃のセルは文字OCRやジョブ名に依存せず、ジョブ別の実画像マスクで判定する。
-  // 1段目・左端のセルだけを対象にし、双剣士とオーブストライカーの専用マスクを直接比較。
+  // 双剣士の通常攻撃だけは専用マスクで判定する。
+  // オーブストライカーは、ジョブ確定後に通常攻撃の文字・色・位置を使って判定する。
   function normalAttackJobByImage(image,cell){
     if(cell.row!==1||cell.col!==1||cell.superCell)return '';
     const [x,y,w]=cell.rect;
     const sigs=[0,2,4,6,8,10,12,14].flatMap(offset=>
       [85,100,115,130].map(threshold=>inkMask(image,[x+4,y+offset,w-8,20],2,2,threshold).mask)
     );
-    const templates={
-      '双剣士':HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK],
-      'オーブストライカー':ORB_NORMAL_ATTACK_LV1_MASKS
-    };
-    const ranked=Object.entries(templates).map(([job,raw])=>{
-      const variants=Array.isArray(raw)?raw:[raw];
-      const d=Math.min(...variants.flatMap(encoded=>{
-        const ref=decodeMask(encoded,64*10);
-        return sigs.map(sig=>shiftedMaskDistance(sig,ref,64,10,4,2));
-      }));
-      return {job,d};
-    }).sort((a,b)=>a.d-b.d);
-    const best=ranked[0],second=ranked[1];
-    return best&&best.d<=.075&&(!second||second.d-best.d>=.012)?best.job:'';
+    const raw=HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK];
+    const ref=decodeMask(raw,64*10);
+    const d=Math.min(...sigs.map(sig=>shiftedMaskDistance(sig,ref,64,10,4,2)));
+    return d<=.075?'双剣士':'';
+  }
+
+  // 送付された実ゲーム画像の青い通常攻撃ボックスを基準に色を確認する。
+  // 色だけでジョブを推定せず、オーブストライカー確定後の左上セルに限定する。
+  function isOrbNormalAttackBoxByColor(image,cell){
+    if(cell.row!==1||cell.col!==1||cell.superCell)return false;
+    const [x,y,w,h]=cell.rect;
+    const c=canvasCrop(image,[x,y,w,h],1),data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let blue=0,total=0;
+    for(let yy=3;yy<Math.min(h-4,30);yy+=2)for(let xx=3;xx<w-3;xx+=3){
+      const k=(yy*c.width+xx)*4,r=data[k],g=data[k+1],b=data[k+2];
+      total++;
+      if(b>90&&b>r+35&&b>g+5)blue++;
+    }
+    return total>0&&blue/total>=.12;
   }
 
   // ○/◎は能力名全体の比較だと差が小さすぎるため、同じ能力名の○版・◎版だけを
@@ -2107,7 +2112,7 @@
     if(!cells.length&&abilityRegionHasColorSignal(image))result.warnings.push(`${index}枚目：特殊能力の枠を読み取れませんでした。下の特殊能力の取得状態を確認してください。`);
     const missed=[],candidates=[];
     for(const cell of cells){
-      // 通常攻撃の専用マスクをジョブ未確定でも照合する。
+      // 双剣士の専用通常攻撃だけをジョブ非依存の画像マスクで判定する。
       const normalAttackJob=normalAttackJobByImage(image,cell);
       if(normalAttackJob){
         result.normalAttackJob=normalAttackJob;
@@ -2227,6 +2232,18 @@
         parsed=bestRead?.parsed||{specials:[],supers:[],unknown:[''],candidate:false};
       }
 
+      // オーブストライカーは、ジョブが確定している場合だけ左上セルを通常攻撃候補にする。
+      // OCR/画像名判定が失敗したときは実画像で確認した青いボックス色、さらに固定位置を根拠にする。
+      if(knownJob==='オーブストライカー'&&cell.row===1&&cell.col===1&&!cell.superCell
+        &&!parsed.specials.length&&!parsed.supers.length
+        &&(isOrbNormalAttackBoxByColor(image,cell)||cell.row===1&&cell.col===1)){
+        result.normalAttackJob='オーブストライカー';
+        result.dualAttackSeen=true;
+        let level=levelByImage(image,cell,6);
+        if(level!=null)result.dualAttackLevel=Math.max(result.dualAttackLevel||0,level);
+        if(window.__PHOTO_DEBUG__)console.log(index,cell.row,cell.col,'[orb-normal-attack:confirmed-job+color/position]',level==null?'Lv?':'Lv'+level);
+        continue;
+      }
       if(window.__PHOTO_DEBUG__)console.log(index,cell.row,cell.col,raw,markHint,cell.superCell);
       // 通常特殊能力セルに○/◎が直接見えているなら、その形状を記録。
       if(!cell.superCell){
@@ -2859,8 +2876,8 @@
         out.warnings.push('取得済み必殺技・アクションスキル・超特殊能力とジョブの読み取り結果が一致しません。ジョブを確認してください。');
       }
     }else if(!dataJobConflict){
-      const normalAttackJob=normalAttackJobs.size===1?[...normalAttackJobs][0]:'';
-      const primaryJobs=[...new Set([...(iconJob?[iconJob]:[]),...(normalAttackJob?[normalAttackJob]:[])])];
+      // 通常攻撃セルの位置・色はジョブ推定に使わない。ジョブ確定後の能力判定にのみ使う。
+      const primaryJobs=[...new Set([...(iconJob?[iconJob]:[])])];
       if(partialTextJob){
         const corroborating=[...primaryJobs,...(skillHints.jobs.length===1?skillHints.jobs:[])];
         if(corroborating.every(job=>job===partialTextJob)){
@@ -2869,7 +2886,7 @@
         }else{
           out.warnings.push('ジョブ名の部分読み取りと他の情報が一致しません。ジョブを手動で確認してください。');
         }
-      }else if(normalAttackJobs.size>1||primaryJobs.length>1){
+      }else if(primaryJobs.length>1){
         out.warnings.push('ジョブアイコン・通常攻撃のジョブ別画像判定が一致しません。ジョブを手動で確認してください。');
       }else if(primaryJobs.length===1){
         const primary=primaryJobs[0];
@@ -2879,7 +2896,7 @@
           inferredJob=primary;
           const sources=[];
           if(iconJob)sources.push('ジョブアイコン');
-          if(normalAttackJob)sources.push('通常攻撃のジョブ別画像');
+          
           if(skillHints.jobs.length)sources.push('取得済み必殺技・アクションスキル・超特殊能力');
           out.inferenceNotes.push('ジョブ：'+inferredJob+'（'+sources.join('・')+'から推定）');
         }
@@ -2897,6 +2914,20 @@
         }
       }
     }
+    // スキル情報から後段でオーブストライカーと推定できた場合も、確定後のジョブ条件で通常攻撃セルを再評価する。
+    // 通常攻撃セル自体はジョブ推定材料にせず、推定確定後の入力にだけ利用する。
+    if(out.job==='オーブストライカー'){
+      for(let i=0;i<images.length;i++){
+        const image=images[i];
+        if(!await matchesTemplate(image,'modal',[670,55,220,45]))continue;
+        const result=await readAbilityCells(image,i+1,'オーブストライカー');
+        if(result.normalAttackJob==='オーブストライカー'){
+          out.dualAttackSeen=true;
+          if(result.dualAttackLevel!=null)out.dualAttackLevel=Math.max(out.dualAttackLevel||0,result.dualAttackLevel);
+        }
+      }
+    }
+
     if(!out.job&&out.dataScreens>0&&!dataJobConflict&&!out.warnings.some(w=>w.includes('ジョブ'))){
       out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');
     }

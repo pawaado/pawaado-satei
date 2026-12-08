@@ -1013,34 +1013,6 @@ test('conflicting recognized attribute icons are not auto-selected',async()=>{
  assert(data.warnings.some(w=>w.includes('属性マークの読み取り値が画像間で一致しません')));
 });
 
-test('normal attack image masks identify オーブストライカー without job OCR or icon',()=>{
- const {h}=setup();
- const encoded=h.normalAttackMasks.orb[0];
- h.stubAbilityMask(encoded);
- assert.equal(h.normalAttackJobByImage({}, {rect:[713,295,136,34],row:1,col:1,superCell:false}),'オーブストライカー');
-});
-test('normal attack cell evidence infers オーブストライカー when text, icon and skills are unreadable',async()=>{
- const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
- h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[],warnings:[],attributeHints:[],normalAttackJob:'オーブストライカー'}));
- const data=await h.readImages([
-  {kind:'data',academy:'アクアバレルアカデミー',dataJob:''},
-  {kind:'basic',job:'',exp:100}
- ]);
- assert.equal(data.job,'オーブストライカー');
- assert(data.inferenceNotes.some(note=>note.includes('通常攻撃のジョブ別画像')));
- assert(!data.warnings.some(note=>note.includes('ジョブを画像から特定できません')));
-});
-test('normal attack job conflict is not silently resolved',async()=>{
- const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
- h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[],warnings:[],attributeHints:[],normalAttackJob:'オーブストライカー'}));
- const data=await h.readImages([
-  {kind:'data',academy:'パワフルアカデミー',dataJob:''},
-  {kind:'basic',job:'',exp:100}
- ]);
- assert.equal(data.job,'');
- assert(data.warnings.some(note=>note.includes('アカデミーの所属ジョブ')));
-});
-
 test('partial ability-up job OCR is corroborated by the data-screen icon',async()=>{
  const {h}=setup();h.stubReads();h.stubJobCandidate('オーブストライカー');
  const data=await h.readImages([
@@ -1068,16 +1040,6 @@ test('missing paired screenshot no longer blocks readable screen import',()=>{
  assert.doesNotMatch(source,/if\(hasAbilityUp&&!hasData\)[\s\S]{0,180}return/);
  assert.doesNotMatch(source,/if\(hasData&&!hasAbilityUp&&!hasTraining\)[\s\S]{0,180}return/);
 });
-
-test('readAbilityCells captures the job from the first normal-attack cell even with unreadable OCR',async()=>{
- const {h}=setup();
- h.stubOneRawAbilityCell(1,1);
- h.stubAbilityMask(h.normalAttackMasks.orb[0]);
- const result=await h.readAbilityCells({},1,'');
- assert.equal(result.normalAttackJob,'オーブストライカー');
- assert.equal(result.dualAttackSeen,true);
-});
-
 
 test('one readable experience-point value is retained when the other four are unreadable',async()=>{
  const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();h.stubPartialExp();
@@ -1133,4 +1095,14 @@ test('job-confirmed super abilities are applied even when attribute is unknown',
  assert.equal(applied.length,1);
  assert.equal(applied[0].name,'テスト超特殊');
  assert.equal(context.pendingPhotoAbilities,null);
+});
+
+test('Orb Striker normal attack cannot infer its own job and uses color/position only after job confirmation',()=>{
+ const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
+ const matcher=source.slice(source.indexOf('function normalAttackJobByImage'),source.indexOf('function isOrbNormalAttackBoxByColor'));
+ assert.doesNotMatch(matcher,/'オーブストライカー'\s*:/);
+ assert.match(source,/knownJob==='オーブストライカー'&&cell\.row===1&&cell\.col===1/);
+ assert.match(source,/isOrbNormalAttackBoxByColor\(image,cell\)/);
+ assert.match(source,/通常攻撃セルの位置・色はジョブ推定に使わない/);
+ assert.match(source,/if\(out\.job==='オーブストライカー'\)[\s\S]*?readAbilityCells\(image,i\+1,'オーブストライカー'\)/);
 });
