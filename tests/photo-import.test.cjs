@@ -1087,13 +1087,12 @@ test('one readable experience-point value is retained when the other four are un
  for(const name of ['敏捷','技術','知力','精神'])assert.equal(data.exp[name]??null,null,name);
 });
 
-test('recognized ordinary special abilities are not globally deferred when attribute is unknown',()=>{
+test('ordinary special abilities are deferred until an attribute is selected',()=>{
  const script=fs.readFileSync(path.join(root,'script.js'),'utf8');
  const start=script.indexOf('function applyRecognizedPhotoAbilities(data,{replace=false}={}){');
  const end=script.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
  const block=script.slice(start,end);
  assert(block.length>0);
- assert.doesNotMatch(block,/if\(!hasSpecialAccess\(\)\)\s*\{\s*pendingPhotoAbilities/);
- assert.match(block,/for\(const name of owned\)/);
- assert.match(block,/通常特殊能力は上で先に反映済み/);
+ assert.match(block,/if\\(!hasSpecialAccess\\(\\)\\)\\s*\\{\\s*pendingPhotoAbilities/);
+ assert.match(block,/通常特殊能力は属性に応じて火・風・水の表示名が変わる/);
 });
