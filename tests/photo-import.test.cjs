@@ -933,6 +933,9 @@ test('mixed acquired skills retain both job candidates and prefer the derived up
  const evidence=h.skillEvidence(['ラピッドスクリュー','受け流しの構え']);
  assert.deepEqual(Array.from(evidence.jobs).sort(),['オーブストライカー','魔闘士'].sort());
  assert.equal(evidence.preferredJob,'オーブストライカー');
+ assert.equal(h.preferredJob(['魔闘士','オーブストライカー']),'オーブストライカー');
+ assert.equal(h.preferredJob(['剣士','双剣士']),'双剣士');
+ assert.equal(h.preferredJob(['剣士','魔闘士']),'');
  assert.equal(evidence.preferredJob,'オーブストライカー');
  const hierarchy=h.skillEvidence(['ラピッドスクリュー']);
  assert.equal(hierarchy.preferredJob,'オーブストライカー');
