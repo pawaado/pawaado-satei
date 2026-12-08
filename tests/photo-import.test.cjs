@@ -1114,3 +1114,23 @@ test('job inference failure warning uses the requested exact wording',()=>{
  assert(source.includes("out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');"));
 });
 
+
+test('job-confirmed super abilities are applied even when attribute is unknown',()=>{
+ const source=fs.readFileSync(path.join(root,'script.js'),'utf8');
+ const start=source.indexOf('function applyRecognizedPhotoAbilities(data,{replace=false}={}){');
+ const end=source.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
+ const block=source.slice(start,end);
+ let applied=null;
+ const context={
+  D:{superPrerequisites:{},superResistances:{},superScoreRules:{'テスト超特殊':{types:['耐性']}},resistanceRules:{additiveTypes:[]},superJobEligible:()=>true},
+  hasSpecialAccess:()=>false,hasAcademyJob:()=>true,
+  specialState:{clear(){}},renderSpecials(){},specialNameIndex:new Map(),setSpecialOwned(){},
+  job:{value:'剣士'},pendingPhotoAbilities:null,
+  window:{__PAWAADO_SET_SUPERS__:items=>{applied=items;}}
+ };
+ vm.createContext(context);
+ vm.runInContext(block+";window.result=applyRecognizedPhotoAbilities({job:'剣士',specials:[],supers:[{name:'テスト超特殊',level:1,confirmed:true}]},{replace:true});",context);
+ assert.equal(applied.length,1);
+ assert.equal(applied[0].name,'テスト超特殊');
+ assert.equal(context.pendingPhotoAbilities,null);
+});
