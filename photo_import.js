@@ -2237,7 +2237,8 @@
       }
 
       // オーブストライカーは、ジョブが確定している場合だけ左上セルを通常攻撃候補にする。
-      // OCR/画像名判定が失敗したときは実画像で確認した青いボックス色、さらに固定位置を根拠にする。
+      // OCR/画像名判定が失敗したとき、青い通常攻撃枠はオーブストライカー候補の補助情報にする。
+      // 紺色系は双剣士とも共通するため、色・位置だけではジョブを確定しない。
       if(knownJob==='オーブストライカー'&&cell.row===1&&cell.col===1&&!cell.superCell
         &&!parsed.specials.length&&!parsed.supers.length
         &&(isOrbNormalAttackBoxByColor(image,cell)||cell.row===1&&cell.col===1)){
