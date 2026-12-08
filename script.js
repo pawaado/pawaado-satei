@@ -1836,10 +1836,8 @@ window.__PAWAADO_IMPORT_TRAINING_PHOTOS__=patterns=>{
 };
 
 function applyRecognizedPhotoAbilities(data,{replace=false}={}){
-  if(!hasSpecialAccess()){
-    pendingPhotoAbilities={data,options:{replace}};
-    return {owned:[],confirmedSupers:[],resistanceSupers:[],variableScoreSupers:[],deferred:true};
-  }
+  // 属性未確定でも、画像から名前を確定できた通常特殊能力は先に反映する。
+  // 属性未確定で操作UIがロックされていても、取得状態の自動入力は妨げない。
   pendingPhotoAbilities=null;
   const owned=new Set(data.specials||[]);
   const explicitPairMarks=data.explicitPairMarks||{};
@@ -1883,12 +1881,13 @@ function applyRecognizedPhotoAbilities(data,{replace=false}={}){
       def.types?.some(type=>!additiveTypes.has(type)));
     return variable&&(D.superJobEligible(def,data.job)||D.superJobEligible(def,job.value));
   });
-  // ジョブ未確定なら通常特殊能力は先に反映し、ジョブ依存の超特殊能力だけ後で再判定する。
-  if(!hasAcademyJob()&&(data.supers||[]).length){
+  // ジョブまたは属性が未確定なら、ジョブ依存の超特殊能力だけ後で再判定する。
+  // 通常特殊能力は上で先に反映済みなので、ジョブ未読を理由に捨てない。
+  if((!hasAcademyJob()||!hasSpecialAccess())&&(data.supers||[]).length){
     pendingPhotoAbilities={data,options:{replace:false}};
   }
-  // 全体入力では空配列でもリセットする。ジョブ未確定時は既存の超特殊能力欄を消さず、後で再判定する。
-  if(hasAcademyJob()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
+  // 全体入力では空配列でもリセットする。ジョブ・属性が揃うまでは超特殊能力の欄を変更しない。
+  if(hasAcademyJob()&&hasSpecialAccess()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
 
   return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers};
 }
