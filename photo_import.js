@@ -2791,8 +2791,10 @@
         const jobResult=await jobOf(image);
         const exp=await numericRow(image,EXPS.map((_,j)=>[981+60*j,228,49,21]));
         let title='';if(!knownTab)title=normalize((await textAt(image,[40,10,360,60],false,true)).text);
-        const enoughExp=exp.filter(v=>v!=null).length>=3;
-        if(!knownTab&&!title.includes('能力アップ')&&!jobResult.job&&!enoughExp){out.warnings.push(`${i+1}枚目は対応画面を判別できませんでした。`);continue;}
+        // 5項目すべてを読めなくても、1項目以上の経験点が読めていれば部分入力する。
+        // 画面タイトルやジョブ名が読めない端末でも、座標固定の経験点欄を捨てない。
+        const hasAnyExp=exp.some(v=>v!=null);
+        if(!knownTab&&!title.includes('能力アップ')&&!jobResult.job&&!hasAnyExp){out.warnings.push(`${i+1}枚目は対応画面を判別できませんでした。`);continue;}
         out.abilityUpScreens++;
         if(jobResult.candidate)out.warnings.push('ジョブの候補：'+jobResult.job+'（要確認）');
         if(jobResult.job){abilityUpIdentity.job=jobResult.job;abilityUpIdentity.candidate=!!jobResult.candidate;}
