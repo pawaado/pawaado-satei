@@ -928,6 +928,29 @@ test('exact acquired skill names provide unique job and attribute evidence',()=>
  assert.deepEqual(Array.from(evidence.jobs),['オーブストライカー']);
  assert.deepEqual(Array.from(evidence.attributes),['水属性']);
 });
+test('mixed acquired skills retain both job candidates and prefer the derived upper job',()=>{
+ const {h}=setup();
+ const evidence=h.skillEvidence(['ラピッドスクリュー','受け流しの構え']);
+ assert.deepEqual(Array.from(evidence.jobs).sort(),['オーブストライカー','魔闘士'].sort());
+ assert.equal(evidence.preferredJob,'オーブストライカー');
+ assert.equal(h.preferredJob(['魔闘士','オーブストライカー']),'オーブストライカー');
+ assert.equal(h.preferredJob(['剣士','魔闘士']),'');
+});
+test('normal attack plus conflicting skill evidence resolves to Orb Striker',async()=>{
+ const {h}=setup();h.stubReads();
+ h.stubAbilityResults(async()=>({
+  specials:[],skills:['ラピッドスクリュー','受け流しの構え'],supers:[],
+  warnings:[],attributeHints:['水属性'],normalAttackJob:'オーブストライカー',
+  dualAttackSeen:true,dualAttackLevel:1
+ }));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:'',attributeIcon:'水属性'},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert(data.inferenceNotes.some(note=>note.includes('ジョブ：オーブストライカー')&&note.includes('通常攻撃')));
+ assert.equal(data.dualAttackSeen,true);
+});
 test('acquired super abilities are included in job evidence using derived-job eligibility rules',()=>{
  const {h}=setup();
  const evidence=h.skillEvidence(['癒しの恩寵']);
