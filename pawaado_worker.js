@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261204-history-node', './skill_master.js?v=20261204-history-node');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -996,7 +996,7 @@ function mixedApplyAction(st,op){
       (op.candidateCategory==='必殺技'||op.candidateCategory==='アクションスキル')
       ?{...(st.candidateCategoryOwners||{}),[op.candidateCategory]:op.candidateEntryId}
       :(st.candidateCategoryOwners||{}),
-    prev:st,
+    prev:st._historyNode||(st._historyNode={prev:st.prev,choice:st.choice}),
     choice:op.items||EMPTY_ITEMS,
     itemLen:itemLenOf(st)+(op.items?.length||0),
     usedCost:(st.usedCost??costSum(st.cost))+Number(op.costSum??costSum(op.cost)),
