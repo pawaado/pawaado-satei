@@ -1134,3 +1134,21 @@ test('job-confirmed super abilities are applied even when attribute is unknown',
  assert.equal(applied[0].name,'テスト超特殊');
  assert.equal(context.pendingPhotoAbilities,null);
 });
+
+test('Orb Striker normal attack cannot infer the job from its cell mask alone',async()=>{
+ const {h}=setup();
+ h.stubOneRawAbilityCell(1,1);
+ h.stubAbilityMask(h.normalAttackMasks.orb[0]);
+ const unknown=await h.readAbilityCells({},1,'');
+ assert.equal(unknown.normalAttackJob,'');
+ const known=await h.readAbilityCells({},1,'オーブストライカー');
+ assert.equal(known.normalAttackJob,'オーブストライカー');
+ assert.equal(known.dualAttackSeen,true);
+});
+
+test('Orb Striker normal attack uses confirmed job and top-left fallback only',()=>{
+ const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
+ assert.match(source,/knownJob==='オーブストライカー'&&cell\.row===1&&cell\.col===1/);
+ assert.match(source,/isOrbNormalAttackBoxByColor\(image,cell\)/);
+ assert.match(source,/通常攻撃セルの位置・色はジョブ推定に使わない/);
+});
