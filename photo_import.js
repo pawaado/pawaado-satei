@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261209-partial-preserve-1';
+  const PHOTO_IMPORT_BUILD='20261209-job-warning-attr-gate-1';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -2898,7 +2898,7 @@
       }
     }
     if(!out.job&&out.dataScreens>0&&!dataJobConflict&&!out.warnings.some(w=>w.includes('ジョブ'))){
-      out.warnings.push('ジョブを画像から特定できませんでした。ジョブを選択してください。取得済みの必殺技・アクションスキルもジョブ推定に使用します。');
+      out.warnings.push('取得済の必殺技等からジョブを推定できませんでした。ジョブを選択してください。');
     }
 
     // 各訓練画像の左側に表示されている現在経験点を、そのパターンの基準値にする。
