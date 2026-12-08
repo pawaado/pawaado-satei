@@ -16,7 +16,7 @@ function setup(){
   vm.runInContext(fs.readFileSync(path.join(root,'skill_master.js'),'utf8'),c);
   let source=process.env.PHOTO_SOURCE?fs.readFileSync(process.env.PHOTO_SOURCE,'utf8'):fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
   const hooks=`
-  window.h={jobFromText,profileIdentityOf,skillEvidence,dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
+  window.h={jobFromText,profileIdentityOf,skillEvidence,normalAttackJobByImage,normalAttackMasks:{orb:ORB_NORMAL_ATTACK_LV1_MASKS,dual:HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK]},dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
    stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||'',source:im.dataJob?'icon':''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],skills:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
    stubAbilityResults(fn){readAbilityCells=fn;},
    stubNoAbilityUpJob(){jobOf=async()=>({job:''});},
@@ -976,4 +976,32 @@ test('conflicting recognized attribute icons are not auto-selected',async()=>{
  ]);
  assert.equal(data.attribute,'');
  assert(data.warnings.some(w=>w.includes('属性マークの読み取り値が画像間で一致しません')));
+});
+
+test('normal attack image masks identify オーブストライカー without job OCR or icon',()=>{
+ const {h}=setup();
+ const encoded=h.normalAttackMasks.orb[0];
+ h.stubAbilityMask(encoded);
+ assert.equal(h.normalAttackJobByImage({}, {rect:[713,295,136,34],row:1,col:1,superCell:false}),'オーブストライカー');
+});
+test('normal attack cell evidence infers オーブストライカー when text, icon and skills are unreadable',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[],warnings:[],attributeHints:[],normalAttackJob:'オーブストライカー'}));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert(data.inferenceNotes.some(note=>note.includes('通常攻撃のジョブ別画像')));
+ assert(!data.warnings.some(note=>note.includes('ジョブを画像から特定できません')));
+});
+test('normal attack job conflict is not silently resolved',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[],warnings:[],attributeHints:[],normalAttackJob:'オーブストライカー'}));
+ const data=await h.readImages([
+  {kind:'data',academy:'カジナイトアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'');
+ assert(data.warnings.some(note=>note.includes('アカデミーの所属ジョブ')));
 });
