@@ -1093,6 +1093,6 @@ test('ordinary special abilities are deferred until an attribute is selected',()
  const end=script.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
  const block=script.slice(start,end);
  assert(block.length>0);
- assert.match(block,/if\\(!hasSpecialAccess\\(\\)\\)\\s*\\{\\s*pendingPhotoAbilities/);
+ assert.match(block,/if\(!hasSpecialAccess\(\)\)\s*\{\s*pendingPhotoAbilities/);
  assert.match(block,/通常特殊能力は属性に応じて火・風・水の表示名が変わる/);
 });
