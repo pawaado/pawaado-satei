@@ -1922,23 +1922,30 @@ window.__PAWAADO_IMPORT_ABILITIES_ONLY__=data=>{
 window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(isCalculating) throw new Error('計算が終わってから読み込んでください。');
   const academyName=String(data?.academy||'');
-  if(!jobsByAcademy[academyName])throw new Error('アカデミーを画像から特定できませんでした。アカデミーを選択してください。');
+  const detectedAcademyValid=!!jobsByAcademy[academyName];
+  const targetAcademy=detectedAcademyValid?academyName:String(academy.value||'');
   const jobName=String(data?.job||'');
-  const validJob=jobsByAcademy[academyName].includes(jobName);
-  const row=validJob?D.academies.find(r=>r[0]===academyName&&r[1]===jobName):null;
-  const max=academyName==='ブートレインアカデミー'?BOOTRAIN_EXP_LIMITS:Object.fromEntries(expNames.map(n=>[n,academyName==='アクアバレルアカデミー'?2000:DEFAULT_EXP_LIMIT]));
+  const detectedJobValid=detectedAcademyValid&&jobsByAcademy[academyName].includes(jobName);
+  const targetJob=detectedAcademyValid?(detectedJobValid?jobName:''):String(job.value||'');
+  const validJob=!!jobsByAcademy[targetAcademy]?.includes(targetJob);
+  const row=validJob?D.academies.find(r=>r[0]===targetAcademy&&r[1]===targetJob):null;
+  const max=targetAcademy==='ブートレインアカデミー'?BOOTRAIN_EXP_LIMITS:Object.fromEntries(expNames.map(n=>[n,targetAcademy==='アクアバレルアカデミー'?2000:(targetAcademy?DEFAULT_EXP_LIMIT:2000)]));
   const warnings=Array.isArray(data.warnings)?data.warnings:(data.warnings=[]);
   const addWarning=message=>{if(message&&!warnings.includes(message))warnings.push(message);};
 
   // まず確定できた項目を反映し、1項目の未読で全入力を止めない。
-  academy.value=academyName;
-  academy.dispatchEvent(new Event('change',{bubbles:true}));
-  if(validJob){
-    job.value=jobName;
-    job.dispatchEvent(new Event('change',{bubbles:true}));
+  if(detectedAcademyValid){
+    academy.value=academyName;
+    academy.dispatchEvent(new Event('change',{bubbles:true}));
+    if(detectedJobValid){
+      job.value=jobName;
+      job.dispatchEvent(new Event('change',{bubbles:true}));
+    }else{
+      job.value='';
+      addWarning('ジョブを特定できなかったため、ジョブ依存の基本能力入力は保留しました。ジョブ選択後に読み取り値を反映します。');
+    }
   }else{
-    job.value='';
-    addWarning('ジョブを特定できなかったため、ジョブ依存の基本能力入力は保留しました。ジョブ選択後に読み取り値を反映します。');
+    addWarning('アカデミーを画像から特定できませんでした。経験点など読み取れた項目を入力し、アカデミーは確認してください。');
   }
   if(VALID_ATTRIBUTES.has(data.attribute)){
     attribute.value=data.attribute;
@@ -1989,7 +1996,7 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
     if(!alreadyDetailed)addWarning('基本能力を一部読み取れませんでした。基本能力を確認してください。');
   }
 
-  if(validJob&&(jobName==='双剣士'||jobName==='オーブストライカー')){
+  if(validJob&&(targetJob==='双剣士'||targetJob==='オーブストライカー')){
     // ジョブ専用「通常攻撃」は通常の特殊能力とは別枠で、画像から読んだLvを反映する。
     const dualLevel=Number(data.dualAttackLevel);
     window.__PAWAADO_SET_DUAL_ATTACK__?.(Number.isInteger(dualLevel)&&dualLevel>=1&&dualLevel<=6?dualLevel:1,0);
