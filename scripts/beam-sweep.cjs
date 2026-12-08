@@ -142,7 +142,14 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const initFixture="  let bonus=0,"+"used=0;\n  text.replace('let bonus=0,used=0;','let bonus=0,used=0;');";
     assert.equal([...initFixture.matchAll(initPattern)].length,1,'ignore declaration text inside replace string literals');
     const initMatches=[...fnBody.matchAll(initPattern)];
-    assert.equal(initMatches.length,1,'resforecast initialization declaration count');
+    if(initMatches.length!==1){
+      const diagnostic=initMatches.map(m=>{
+        const line=fnBody.lastIndexOf('\\n',m.index)+1;
+        const lineNo=fnBody.slice(0,line).split('\\n').length;
+        return {offset:m.index,line:lineNo,context:fnBody.slice(Math.max(0,m.index-180),Math.min(fnBody.length,m.index+m[0].length+180))};
+      });
+      throw Error('resforecast initialization declaration count: '+JSON.stringify({count:initMatches.length,matches:diagnostic}));
+    }
     const initAt=initMatches[0].index+initMatches[0][0].length;
     const initLineStart=fnBody.lastIndexOf('\n',initMatches[0].index)+1;
     const initIndent=fnBody.slice(initLineStart,initMatches[0].index);
