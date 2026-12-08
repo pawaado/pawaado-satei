@@ -19,6 +19,7 @@ function setup(){
   window.h={jobFromText,profileIdentityOf,skillEvidence,normalAttackJobByImage,normalAttackMasks:{orb:ORB_NORMAL_ATTACK_LV1_MASKS,dual:HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK]},dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
    stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||'',source:im.dataJob?'icon':''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],skills:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
    stubAbilityResults(fn){readAbilityCells=fn;},
+   stubPartialExp(){numericRow=async()=>[123,null,null,null,null];},
    stubNoAbilityUpJob(){jobOf=async()=>({job:''});},
    stubJobCandidate(job){jobOf=async()=>({job,candidate:true,raw:'partial'});},
     stubAttributeIcon(fn){dataAttributeByIcon=fn;},
@@ -1075,4 +1076,61 @@ test('readAbilityCells captures the job from the first normal-attack cell even w
  const result=await h.readAbilityCells({},1,'');
  assert.equal(result.normalAttackJob,'オーブストライカー');
  assert.equal(result.dualAttackSeen,true);
+});
+
+
+test('one readable experience-point value is retained when the other four are unreadable',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();h.stubPartialExp();
+ const data=await h.readImages([{kind:'basic',job:'',exp:123}]);
+ assert.equal(data.abilityUpScreens,1);
+ assert.equal(data.exp['筋力'],123);
+ for(const name of ['敏捷','技術','知力','精神'])assert.equal(data.exp[name]??null,null,name);
+});
+
+test('ordinary special abilities are deferred until an attribute is selected',()=>{
+ const script=fs.readFileSync(path.join(root,'script.js'),'utf8');
+ const start=script.indexOf('function applyRecognizedPhotoAbilities(data,{replace=false}={}){');
+ const end=script.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
+ const block=script.slice(start,end);
+ assert(block.length>0);
+ assert.match(block,/const hasAttribute=hasSpecialAccess\(\)/);
+ assert.match(block,/通常特殊能力は属性が確定した場合だけ反映する/);
+ assert.match(block,/const needsAttribute=!hasAttribute/);
+});
+
+test('super ability import waits for job only, not attribute',()=>{
+ const script=fs.readFileSync(path.join(root,'script.js'),'utf8');
+ const start=script.indexOf('function applyRecognizedPhotoAbilities(data,{replace=false}={}){');
+ const end=script.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
+ const block=script.slice(start,end);
+ assert(block.length>0);
+ assert.match(block,/const needsJob=!hasAcademyJob\(\)&&\(data\.supers\|\|\[\]\)\.length/);
+ assert(block.includes('if(hasAcademyJob()&&(replace||variableScoreSupers.length))'));
+ assert.match(block,/if\(hasAttribute\)\{[\s\S]*?for\(const entry of confirmedSupers\)/);
+});
+
+test('job inference failure warning uses the requested exact wording',()=>{
+ const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
+ assert(source.includes("out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');"));
+});
+
+
+test('job-confirmed super abilities are applied even when attribute is unknown',()=>{
+ const source=fs.readFileSync(path.join(root,'script.js'),'utf8');
+ const start=source.indexOf('function applyRecognizedPhotoAbilities(data,{replace=false}={}){');
+ const end=source.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
+ const block=source.slice(start,end);
+ let applied=null;
+ const context={
+  D:{superPrerequisites:{},superResistances:{},superScoreRules:{'テスト超特殊':{types:['耐性']}},resistanceRules:{additiveTypes:[]},superJobEligible:()=>true},
+  hasSpecialAccess:()=>false,hasAcademyJob:()=>true,
+  specialState:{clear(){}},renderSpecials(){},specialNameIndex:new Map(),setSpecialOwned(){},
+  job:{value:'剣士'},pendingPhotoAbilities:null,
+  window:{__PAWAADO_SET_SUPERS__:items=>{applied=items;}}
+ };
+ vm.createContext(context);
+ vm.runInContext(block+";window.result=applyRecognizedPhotoAbilities({job:'剣士',specials:[],supers:[{name:'テスト超特殊',level:1,confirmed:true}]},{replace:true});",context);
+ assert.equal(applied.length,1);
+ assert.equal(applied[0].name,'テスト超特殊');
+ assert.equal(context.pendingPhotoAbilities,null);
 });

@@ -381,7 +381,7 @@ job.addEventListener('change',()=>{
   updateInputAvailabilityUI();
   clearBasicState();renderBasic();renderSpecials();applyCurrentJobTheme();
   applyPendingPhotoBasics();
-  if(hasSpecialAccess()&&pendingPhotoAbilities){
+  if(pendingPhotoAbilities&&(hasSpecialAccess()||hasAcademyJob())){
     const queued=pendingPhotoAbilities;pendingPhotoAbilities=null;
     applyRecognizedPhotoAbilities(queued.data,queued.options);
   }
@@ -1004,7 +1004,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261208-partial-import-7');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261209-ability-prerequisites-5');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
@@ -1836,61 +1836,51 @@ window.__PAWAADO_IMPORT_TRAINING_PHOTOS__=patterns=>{
 };
 
 function applyRecognizedPhotoAbilities(data,{replace=false}={}){
-  if(!hasSpecialAccess()){
-    pendingPhotoAbilities={data,options:{replace}};
-    return {owned:[],confirmedSupers:[],resistanceSupers:[],variableScoreSupers:[],deferred:true};
-  }
-  pendingPhotoAbilities=null;
-  const owned=new Set(data.specials||[]);
+  const hasAttribute=hasSpecialAccess();
   const explicitPairMarks=data.explicitPairMarks||{};
+  const owned=new Set(hasAttribute?(data.specials||[]):[]);
 
-  if(replace){
-    specialState.clear();
-    renderSpecials();
+  // 通常特殊能力は属性が確定した場合だけ反映する。未確定なら誤った火・風・水を登録せず保留。
+  if(hasAttribute){
+    pendingPhotoAbilities=null;
+    if(replace){specialState.clear();renderSpecials();}
+    for(const [stem,mark] of Object.entries(explicitPairMarks)){
+      owned.delete(stem+'○');owned.delete(stem+'◎');
+      if(mark==='◎'){owned.add(stem+'○');owned.add(stem+'◎');}
+      else if(mark==='○')owned.add(stem+'○');
+    }
   }
 
-  // 通常特殊能力の○/◎は、画面に直接見えている記号を正本にする。
-  for(const [stem,mark] of Object.entries(explicitPairMarks)){
-    owned.delete(stem+'○');
-    owned.delete(stem+'◎');
-    if(mark==='◎'){owned.add(stem+'○');owned.add(stem+'◎');}
-    else if(mark==='○')owned.add(stem+'○');
-  }
-
-  // 確定した名前に加え、一意に絞った推定名もLv.が読めていれば入力する。
-  // 推定入力の項目は画像読み取り側で警告を表示する。
+  // 超特殊能力の査定に必要なのはジョブのみ。属性の有無とは独立して処理する。
   const confirmedSupers=(data.supers||[]).filter(entry=>
     (entry.confirmed===true||entry.inferred===true)&&(entry.level===1||entry.level===2)
   );
 
-  // 確定した上位能力だけ、対応する下位能力を取得済みに補完する。
-  for(const entry of confirmedSupers){
-    for(const name of D.superPrerequisites?.[entry.name]||D.superResistances?.[entry.name]?.includes||[]){
-      owned.add(name);
+  // 下位能力は通常特殊能力なので、属性確定後だけ補完する。
+  if(hasAttribute){
+    for(const entry of confirmedSupers){
+      for(const name of D.superPrerequisites?.[entry.name]||D.superResistances?.[entry.name]?.includes||[])owned.add(name);
     }
-  }
-
-  for(const name of owned){
-    const i=specialNameIndex.get(name);
-    if(i!==undefined)setSpecialOwned(i,true);
+    for(const name of owned){const i=specialNameIndex.get(name);if(i!==undefined)setSpecialOwned(i,true);}
   }
 
   const variableScoreSupers=confirmedSupers.filter(entry=>{
     const def=D.superResistances?.[entry.name]||D.superScoreRules?.[entry.name];
     if(!def)return false;
     const additiveTypes=new Set(D.resistanceRules?.additiveTypes||[]);
-    const variable=Boolean(D.superScoreRules?.[entry.name]||
-      def.types?.some(type=>!additiveTypes.has(type)));
+    const variable=Boolean(D.superScoreRules?.[entry.name]||def.types?.some(type=>!additiveTypes.has(type)));
     return variable&&(D.superJobEligible(def,data.job)||D.superJobEligible(def,job.value));
   });
-  // ジョブ未確定なら通常特殊能力は先に反映し、ジョブ依存の超特殊能力だけ後で再判定する。
-  if(!hasAcademyJob()&&(data.supers||[]).length){
-    pendingPhotoAbilities={data,options:{replace:false}};
-  }
-  // 全体入力では空配列でもリセットする。ジョブ未確定時は既存の超特殊能力欄を消さず、後で再判定する。
-  if(hasAcademyJob()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
 
-  return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers};
+  // 属性未確定の通常特殊能力、またはジョブ未確定の超特殊能力が残る場合だけ再処理用に保持。
+  const needsAttribute=!hasAttribute&&((data.specials||[]).length||Object.keys(explicitPairMarks).length);
+  const needsJob=!hasAcademyJob()&&(data.supers||[]).length;
+  pendingPhotoAbilities=(needsAttribute||needsJob)?{data,options:{replace}}:null;
+
+  // ジョブが確定していれば、属性未選択でも超特殊能力を反映する。
+  if(hasAcademyJob()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
+  return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers,
+    deferred:Boolean(needsAttribute||needsJob)};
 }
 
 window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{

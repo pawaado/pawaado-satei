@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261208-super-job-evidence-3';
+  const PHOTO_IMPORT_BUILD='20261209-ability-prerequisites-5';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -2791,8 +2791,10 @@
         const jobResult=await jobOf(image);
         const exp=await numericRow(image,EXPS.map((_,j)=>[981+60*j,228,49,21]));
         let title='';if(!knownTab)title=normalize((await textAt(image,[40,10,360,60],false,true)).text);
-        const enoughExp=exp.filter(v=>v!=null).length>=3;
-        if(!knownTab&&!title.includes('能力アップ')&&!jobResult.job&&!enoughExp){out.warnings.push(`${i+1}枚目は対応画面を判別できませんでした。`);continue;}
+        // 5項目すべてを読めなくても、1項目以上の経験点が読めていれば部分入力する。
+        // 画面タイトルやジョブ名が読めない端末でも、座標固定の経験点欄を捨てない。
+        const hasAnyExp=exp.some(v=>v!=null);
+        if(!knownTab&&!title.includes('能力アップ')&&!jobResult.job&&!hasAnyExp){out.warnings.push(`${i+1}枚目は対応画面を判別できませんでした。`);continue;}
         out.abilityUpScreens++;
         if(jobResult.candidate)out.warnings.push('ジョブの候補：'+jobResult.job+'（要確認）');
         if(jobResult.job){abilityUpIdentity.job=jobResult.job;abilityUpIdentity.candidate=!!jobResult.candidate;}
@@ -2896,7 +2898,7 @@
       }
     }
     if(!out.job&&out.dataScreens>0&&!dataJobConflict&&!out.warnings.some(w=>w.includes('ジョブ'))){
-      out.warnings.push('ジョブを画像から特定できませんでした。ジョブを選択してください。取得済みの必殺技・アクションスキルもジョブ推定に使用します。');
+      out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');
     }
 
     // 各訓練画像の左側に表示されている現在経験点を、そのパターンの基準値にする。
