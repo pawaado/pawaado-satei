@@ -2989,17 +2989,9 @@
       const hasAbilityUp=data.abilityUpScreens>0;
       const hasData=data.dataScreens>0;
       const hasTraining=(data.trainingPatterns||[]).length>0;
-      if(hasAbilityUp&&!hasData){
-        renderUncertain([]);
-        status('能力データ画面を追加してください。');
-        return;
-      }
-      if(hasData&&!hasAbilityUp&&!hasTraining){
-        renderUncertain([]);
-        status('能力アップまたは訓練画面を追加してください。');
-        return;
-      }
-      const hasCharacterScreens=hasData&&(hasAbilityUp||hasTraining);
+      // 能力データ／能力アップ／訓練のどれかを読めたら、その画面由来の項目だけでも反映する。
+      // 別画面が不足していることを理由に、読み取れた経験点・基本能力・取得能力を捨てない。
+      const hasCharacterScreens=hasData||hasAbilityUp;
       if(!hasCharacterScreens&&!hasTraining){
         throw new Error('対応するゲーム画面を判別できませんでした');
       }
@@ -3038,7 +3030,7 @@
         renderUncertain(data.warnings||[]);
       }
       selectionDirty=false;
-      status('自動入力しました。');
+      status((data.warnings||[]).length?'読み取れた項目を自動入力しました。未読・推定項目を確認してください。':'自動入力しました。');
     }
     catch(e){
       const message=String(e?.message||e||'').replace(/[。．.]+$/,'');
