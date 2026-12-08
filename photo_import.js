@@ -2715,8 +2715,9 @@
     }
     let jobs=jobSets.length?[...jobSets[0]]:[];
     for(const candidates of jobSets.slice(1))jobs=jobs.filter(job=>candidates.has(job));
+    // 超特殊能力も属性メタデータが定義されている場合は属性推定に使う。
+    // 現行マスターで属性未設定（null）の超特殊能力から属性を作り出すことはしない。
     const attributes=[...new Set(matched
-      .filter(skill=>skill.category!=='超特殊能力')
       .map(skill=>skill.attribute).filter(Boolean).map(value=>value+'属性'))];
     return {jobs,attributes,matched:[...new Set(matched.map(skill=>skill.name))]};
   }
@@ -2826,7 +2827,16 @@
     }else if(allAttributeHints.size===1){
       out.attribute=[...allAttributeHints][0];
       const sources=[];
-      if(skillHints.attributes.length)sources.push('必殺技・アクションスキル');
+      if(skillHints.attributes.length){
+        const hasSuperAttribute=(D.skillRankings?.skills||[]).some(skill=>
+          skill.category==='超特殊能力'&&skillHints.matched.includes(skill.name)&&skill.attribute
+        );
+        const hasAttackAttribute=(D.skillRankings?.skills||[]).some(skill=>
+          ['必殺技','アクションスキル'].includes(skill.category)&&skillHints.matched.includes(skill.name)&&skill.attribute
+        );
+        if(hasAttackAttribute)sources.push('必殺技・アクションスキル');
+        if(hasSuperAttribute)sources.push('超特殊能力');
+      }
       if(attributeHints.size)sources.push('属性固有攻撃');
       out.inferenceNotes.push('属性：'+out.attribute+'（'+sources.join('・')+'から推定）');
     }else if(out.dataScreens){
