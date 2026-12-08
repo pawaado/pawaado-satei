@@ -2001,7 +2001,7 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
     if(!alreadyDetailed)addWarning('基本能力を一部読み取れませんでした。基本能力を確認してください。');
   }
 
-  if(validJob&&(targetJob==='双剣士'||targetJob==='オーブストライカー')){
+  if(data.dataScreens>0&&validJob&&(targetJob==='双剣士'||targetJob==='オーブストライカー')){
     // ジョブ専用「通常攻撃」は通常の特殊能力とは別枠で、画像から読んだLvを反映する。
     const dualLevel=Number(data.dualAttackLevel);
     window.__PAWAADO_SET_DUAL_ATTACK__?.(Number.isInteger(dualLevel)&&dualLevel>=1&&dualLevel<=6?dualLevel:1,0);
