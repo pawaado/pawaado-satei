@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261207-inference-fill-6';
+  const PHOTO_IMPORT_BUILD='20261208-partial-import-7';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -1038,6 +1038,30 @@
       for(const sig of sigs)best=Math.min(best,shiftedMaskDistance(sig,ref,64,10,3,2));
     }
     return best<=.015;
+  }
+
+  // 通常攻撃のセルは文字OCRやジョブ名に依存せず、ジョブ別の実画像マスクで判定する。
+  // 1段目・左端のセルだけを対象にし、双剣士とオーブストライカーの専用マスクを直接比較。
+  function normalAttackJobByImage(image,cell){
+    if(cell.row!==1||cell.col!==1||cell.superCell)return '';
+    const [x,y,w]=cell.rect;
+    const sigs=[0,2,4,6,8,10,12,14].flatMap(offset=>
+      [85,100,115,130].map(threshold=>inkMask(image,[x+4,y+offset,w-8,20],2,2,threshold).mask)
+    );
+    const templates={
+      '双剣士':HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK],
+      'オーブストライカー':ORB_NORMAL_ATTACK_LV1_MASKS
+    };
+    const ranked=Object.entries(templates).map(([job,raw])=>{
+      const variants=Array.isArray(raw)?raw:[raw];
+      const d=Math.min(...variants.flatMap(encoded=>{
+        const ref=decodeMask(encoded,64*10);
+        return sigs.map(sig=>shiftedMaskDistance(sig,ref,64,10,4,2));
+      }));
+      return {job,d};
+    }).sort((a,b)=>a.d-b.d);
+    const best=ranked[0],second=ranked[1];
+    return best&&best.d<=.075&&(!second||second.d-best.d>=.012)?best.job:'';
   }
 
   // ○/◎は能力名全体の比較だと差が小さすぎるため、同じ能力名の○版・◎版だけを
@@ -2075,7 +2099,7 @@
   }
 
   async function readAbilityCells(image,index,knownJob=''){
-    const result={specials:[],skills:[],supers:[],warnings:[],attributeHints:[],dualAttackLevel:null,dualAttackSeen:false,explicitPairMarks:{},explicitPairConfidence:{}};
+    const result={specials:[],skills:[],supers:[],warnings:[],attributeHints:[],dualAttackLevel:null,dualAttackSeen:false,normalAttackJob:'',explicitPairMarks:{},explicitPairConfidence:{}};
     // 同じ能力の○/◎が画面に直接表示されている場合、その記号を最終的な正本にする。
     // 超特殊能力の下位補完やOCR推測が、明示された○を◎へ上書きしないための記録。
     const explicitPairMarks=new Map();
@@ -2083,6 +2107,16 @@
     if(!cells.length&&abilityRegionHasColorSignal(image))result.warnings.push(`${index}枚目：特殊能力の枠を読み取れませんでした。下の特殊能力の取得状態を確認してください。`);
     const missed=[],candidates=[];
     for(const cell of cells){
+      // 通常攻撃の専用マスクをジョブ未確定でも照合する。
+      const normalAttackJob=normalAttackJobByImage(image,cell);
+      if(normalAttackJob){
+        result.normalAttackJob=normalAttackJob;
+        result.dualAttackSeen=true;
+        let level=levelByImage(image,cell,6);
+        if(level!=null)result.dualAttackLevel=Math.max(result.dualAttackLevel||0,level);
+        if(window.__PHOTO_DEBUG__)console.log(index,cell.row,cell.col,'[normal-attack-image] '+normalAttackJob,level==null?'Lv?':'Lv'+level);
+        continue;
+      }
       // まず画像の形を照合し、誤読しやすい能力だけOCRより優先する。
       let visualName=abilityByImage(image,cell,knownJob)||elementalAttackByImage(image,cell);
       // ○/◎は能力名の全体テンプレートより、元スクショから切り出した末尾記号を優先する。
@@ -2675,6 +2709,7 @@
     const abilityUpIdentity={job:'',candidate:false};
     const dataIdentity={job:'',source:''};
     const recognizedSkills=new Set();
+    const normalAttackJobs=new Set();
     const conflicts=new WeakMap();
     const pairMarkObservations=new Map();
     const attributeHints=new Set();
@@ -2719,6 +2754,7 @@
         }
         if(result.dualAttackSeen)out.dualAttackSeen=true;
         if(result.dualAttackLevel!=null)out.dualAttackLevel=Math.max(out.dualAttackLevel||0,result.dualAttackLevel);
+        if(result.normalAttackJob)normalAttackJobs.add(result.normalAttackJob);
         out.warnings.push(...result.warnings);
       }else{
         // 既知の「能力アップ・基本能力」タブは訓練として判定しない。
@@ -2802,7 +2838,7 @@
         out.warnings.push('取得済み必殺技・アクションスキルとジョブの読み取り結果が一致しません。ジョブを確認してください。');
       }
     }else if(!dataJobConflict){
-      const evidenceJobs=[...new Set([...(iconJob?[iconJob]:[]),...(skillHints.jobs.length===1?skillHints.jobs:[])])];
+      const evidenceJobs=[...new Set([...(iconJob?[iconJob]:[]),...(skillHints.jobs.length===1?skillHints.jobs:[]),...normalAttackJobs])];
       if(partialTextJob){
         if(evidenceJobs.length&&evidenceJobs.every(job=>job===partialTextJob)){
           inferredJob=partialTextJob;
@@ -2813,6 +2849,8 @@
         }else{
           out.warnings.push('ジョブ名の部分読み取りと他の情報が一致しません。ジョブを手動で確認してください。');
         }
+      }else if(normalAttackJobs.size>1){
+        out.warnings.push('通常攻撃のジョブ別画像判定が一致しません。ジョブを手動で確認してください。');
       }else if(iconJob&&skillHints.jobs.length){
         if(skillHints.jobs.includes(iconJob)){
           inferredJob=iconJob;
@@ -2836,7 +2874,7 @@
       }
     }
     if(!out.job&&out.dataScreens>0&&!dataJobConflict&&!out.warnings.some(w=>w.includes('ジョブ'))){
-      out.warnings.push('ジョブを画像から読み取れませんでした。取得済みスキルも確認してジョブを選択してください。');
+      out.warnings.push('ジョブを画像から特定できませんでした。ジョブを選択してください。取得済みの必殺技・アクションスキルもジョブ推定に使用します。');
     }
 
     // 各訓練画像の左側に表示されている現在経験点を、そのパターンの基準値にする。
@@ -3015,5 +3053,5 @@
     }
   };
   for(const id of ['resetBtn','topResetBtn'])el(id)?.addEventListener('click',()=>{if(!busy)clear();});
-  window.__PAWAADO_PHOTO_TEST__={academyOf,profileIdentityOf,skillEvidence,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,cellAbility,findSpecials,readImages,readTrainingPattern,abilityCells,cellAbility,jobOf,jobFromText,pairStemFromText,basicByImageStrict,classifyBasicDigit,levelByImage,referenceFrame,detectGameViewport,pairStemByImage,pairMarkByImage,pairStemConsensus,collectSpecialReads,textAt,digitSequenceToNumber,trainingCurrentNumberByImage,trainingBrightGlyphComponents,classifyTrainingCurrentGlyph,abilityNameExactByImage,isSuperAbilityCellByColor,jobNameFromScores,jobNameFromIconScores,byteCorrelation};
+  window.__PAWAADO_PHOTO_TEST__={academyOf,profileIdentityOf,skillEvidence,normalAttackJobByImage,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,cellAbility,findSpecials,readImages,readTrainingPattern,abilityCells,cellAbility,jobOf,jobFromText,pairStemFromText,basicByImageStrict,classifyBasicDigit,levelByImage,referenceFrame,detectGameViewport,pairStemByImage,pairMarkByImage,pairStemConsensus,collectSpecialReads,textAt,digitSequenceToNumber,trainingCurrentNumberByImage,trainingBrightGlyphComponents,classifyTrainingCurrentGlyph,abilityNameExactByImage,isSuperAbilityCellByColor,jobNameFromScores,jobNameFromIconScores,byteCorrelation};
 })();
