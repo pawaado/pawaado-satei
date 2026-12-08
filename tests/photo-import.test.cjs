@@ -1034,3 +1034,12 @@ test('missing paired screenshot no longer blocks readable screen import',()=>{
  assert.doesNotMatch(source,/if\(hasAbilityUp&&!hasData\)[\s\S]{0,180}return/);
  assert.doesNotMatch(source,/if\(hasData&&!hasAbilityUp&&!hasTraining\)[\s\S]{0,180}return/);
 });
+
+test('readAbilityCells captures the job from the first normal-attack cell even with unreadable OCR',async()=>{
+ const {h}=setup();
+ h.stubOneRawAbilityCell(1,1);
+ h.stubAbilityMask(h.normalAttackMasks.orb[0]);
+ const result=await h.readAbilityCells({},1,'');
+ assert.equal(result.normalAttackJob,'オーブストライカー');
+ assert.equal(result.dualAttackSeen,true);
+});
