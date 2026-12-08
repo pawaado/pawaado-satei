@@ -1545,14 +1545,18 @@
   function dataJobByHeaderImage(image){
     // 能力データ画面では、モーダルの背面上部にジョブ名そのものが残っている。
     // IMG_1009の「重戦士」は茶色背景なので、通常の閾値100では背景まで黒扱いになる。
-    // 30〜50の低い閾値と数pxの位置ずれを走査し、既存のジョブ文字テンプレートへ直接照合する。
+    // 端末ごとの表示倍率・文字サイズ差に備え、基準サイズの周辺を複数倍率で照合する。
+    // cropは中央基準で拡大縮小し、位置ずれ・二値化閾値も同時に走査する。
     const bestByJob=Object.fromEntries(Object.keys(HYBRID_JOB_MASKS).map(job=>[job,1]));
-    for(const threshold of [30,35,40,45,50]){
-      for(const [dx,dy] of alignmentOffsets(2)){
-        const sig=inkMask(image,[670+dx,20+dy,192,32],2,2,threshold).mask;
-        for(const [job,encoded] of Object.entries(HYBRID_JOB_MASKS)){
-          const d=shiftedMaskDistance(sig,decodeMask(encoded,96*16),96,16,4,2);
-          if(d<bestByJob[job])bestByJob[job]=d;
+    for(const scale of [.88,.94,1,1.06,1.12]){
+      const w=192*scale,h=32*scale,x=670+(192-w)/2,y=20+(32-h)/2;
+      for(const threshold of [25,30,35,40,45,50,55,60]){
+        for(const [dx,dy] of alignmentOffsets(3)){
+          const sig=inkMask(image,[x+dx,y+dy,w,h],2,2,threshold).mask;
+          for(const [job,encoded] of Object.entries(HYBRID_JOB_MASKS)){
+            const d=shiftedMaskDistance(sig,decodeMask(encoded,96*16),96,16,4,2);
+            if(d<bestByJob[job])bestByJob[job]=d;
+          }
         }
       }
     }
@@ -2709,9 +2713,9 @@
     };
   }
 
-  // 派生ジョブは親ジョブより優先する。現時点で確認済みの関係は
-  // オーブストライカー（魔闘士系統）＞魔闘士。無関係なジョブ同士は推測で順位付けしない。
-  const JOB_PARENT={'オーブストライカー':'魔闘士'};
+  // ジョブの上下関係。派生ジョブ・上位ジョブが候補に含まれる場合は上位を優先する。
+  // オーブストライカー＞魔闘士、双剣士＞剣士。系統が同じというだけでは上下関係にしない。
+  const JOB_PARENT={'オーブストライカー':'魔闘士','双剣士':'剣士'};
   function preferredJob(candidates=[]){
     const jobs=[...new Set(candidates.filter(job=>JOBS.includes(job)))];
     if(jobs.length===1)return jobs[0];
