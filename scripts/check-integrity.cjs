@@ -61,9 +61,9 @@ assert(!sources['resistance_patch.js'].includes("createElement('style')"),'resis
 for(const selector of ['.extra-resistance-list{','.super-controls{','.extra-resistance-group-remove{'])assert(mainStyle.includes(selector),`style.css: resistance UI style missing: ${selector}`);
 assert(sources['photo_import.js'].includes('DATA_JOB_GRAY_TEMPLATES'),'photo_import.js: ability-data job icon templates missing');
 assert(sources['photo_import.js'].includes('function dataJobByIcon('),'photo_import.js: ability-data job icon recognition missing');
-assert(sources['photo_import.js'].includes("else out.job=abilityUpIdentity.job||dataIdentity.job||''"),'photo_import.js: ability-up job must have priority over ability-data icon');
-assert(sources['photo_import.js'].includes("if(jobResult.job)abilityUpIdentity.job=jobResult.job;"),'photo_import.js: the single ability-up job should be assigned directly');
-assert(sources['photo_import.js'].includes('const hasCharacterScreens=hasData&&(hasAbilityUp||hasTraining)'),'photo_import.js: ability data plus training must be accepted without ability-up');
+assert(sources['photo_import.js'].includes("const directJob=abilityUpIdentity.job&&!abilityUpIdentity.candidate?abilityUpIdentity.job:"),'photo_import.js: only exact ability-up job text should override corroborating evidence');
+assert(sources['photo_import.js'].includes("if(jobResult.job){abilityUpIdentity.job=jobResult.job;abilityUpIdentity.candidate=!!jobResult.candidate;}"),'photo_import.js: exact and candidate ability-up job reads must be tracked separately');
+assert(sources['photo_import.js'].includes('const hasCharacterScreens=hasData||hasAbilityUp'),'photo_import.js: every recognized screen must be partially imported without requiring its paired screen');
 assert(sources['photo_import.js'].includes('EXTRA_ABILITY_MASKS_20261002_IMG1011'),'photo_import.js: IMG_1011 regression templates missing');
 assert(sources['photo_import.js'].includes('EXTRA_ABILITY_MASKS_20261003_IMG1049'),'photo_import.js: IMG_1049 regression templates missing');
 assert(sources['photo_import.js'].includes('superCell:isSuperAbilityCellByColor(yellow)'),'photo_import.js: long gold super cells must use the relaxed color classifier');
@@ -72,7 +72,7 @@ assert(sources['photo_import.js'].includes('markHint=shapeMark||visualMark'),'ph
 assert(sources['photo_import.js'].includes('function sourcePixelCrop('),'photo_import.js: source-resolution ○/◎ crop missing');
 assert(sources['photo_import.js'].includes('mark.width=(ex-sx)*zoom'),'photo_import.js: source ○/◎ mark must be enlarged before shape classification');
 assert(sources['photo_import.js'].includes('const shape=sourceMark||visualMark||exactPairMark'),'photo_import.js: source ○/◎ shape must outrank same-name and full-cell fallback');
-assert(sources['photo_import.js'].includes('if(!abilityUpIdentity.job){'),'photo_import.js: data-screen job icon should be skipped after ability-up job is known');
+assert(sources['photo_import.js'].includes('if(!abilityUpIdentity.job||abilityUpIdentity.candidate){'),'photo_import.js: job icon must corroborate a partial ability-up OCR candidate');
 assert(sources['script.js'].includes("(entry.confirmed===true||entry.inferred===true)&&(entry.level===1||entry.level===2)"),'script.js: only confirmed or explicitly inferred super names with known Lv may affect input');
 assert(sources['script.js'].includes('for(const entry of confirmedSupers)'),'script.js: lower prerequisites must come only from confirmed supers');
 assert(sources['photo_import.js'].includes("if(cell.superCell)return '';"),'photo_import.js: super image matching must not use relaxed fallback');
