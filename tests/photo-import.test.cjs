@@ -937,7 +937,7 @@ test('mixed acquired skills retain both job candidates and prefer the derived up
  assert.equal(h.preferredJob(['剣士','魔闘士']),'');
 });
 test('normal attack plus conflicting skill evidence resolves to Orb Striker',async()=>{
- const {h}=setup();h.stubReads();
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
  h.stubAbilityResults(async()=>({
   specials:[],skills:['ラピッドスクリュー','受け流しの構え'],supers:[],
   warnings:[],attributeHints:['水属性'],normalAttackJob:'オーブストライカー',
