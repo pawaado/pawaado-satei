@@ -2727,7 +2727,7 @@
         mergeField(out,'academy',await academyOf(image),'アカデミー');
         const recognizedAttribute=dataAttributeByIcon(image);
         if(recognizedAttribute)attributeIcons.add(recognizedAttribute);
-        if(!abilityUpIdentity.job){
+        if(!abilityUpIdentity.job||abilityUpIdentity.candidate){
           const identity=await profileIdentityOf(image);
           if(identity.job){
             const previous=dataIdentity.job;
