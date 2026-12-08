@@ -1105,7 +1105,7 @@ test('super ability import waits for job only, not attribute',()=>{
  const block=script.slice(start,end);
  assert(block.length>0);
  assert.match(block,/const needsJob=!hasAcademyJob\(\)&&\(data\.supers\|\|\[\]\)\.length/);
- assert.match(block,/if\(hasAcademyJob\(\)&&(replace\|\|variableScoreSupers\.length)\)/);
+ assert(block.includes('if(hasAcademyJob()&&(replace||variableScoreSupers.length))'));
  assert.match(block,/if\(hasAttribute\)\{[\s\S]*?for\(const entry of confirmedSupers\)/);
 });
 
