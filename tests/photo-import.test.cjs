@@ -16,7 +16,7 @@ function setup(){
   vm.runInContext(fs.readFileSync(path.join(root,'skill_master.js'),'utf8'),c);
   let source=process.env.PHOTO_SOURCE?fs.readFileSync(process.env.PHOTO_SOURCE,'utf8'):fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
   const hooks=`
-  window.h={jobFromText,profileIdentityOf,skillEvidence,normalAttackJobByImage,normalAttackMasks:{orb:ORB_NORMAL_ATTACK_LV1_MASKS,dual:HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK]},dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
+  window.h={jobFromText,profileIdentityOf,skillEvidence,preferredJob,normalAttackJobByImage,normalAttackMasks:{orb:ORB_NORMAL_ATTACK_LV1_MASKS,dual:HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK]},dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
    stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||'',source:im.dataJob?'icon':''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],skills:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
    stubAbilityResults(fn){readAbilityCells=fn;},
    stubPartialExp(){numericRow=async()=>[123,null,null,null,null];},
@@ -928,6 +928,33 @@ test('exact acquired skill names provide unique job and attribute evidence',()=>
  assert.deepEqual(Array.from(evidence.jobs),['オーブストライカー']);
  assert.deepEqual(Array.from(evidence.attributes),['水属性']);
 });
+test('mixed acquired skills retain both job candidates and prefer the derived upper job',()=>{
+ const {h}=setup();
+ const evidence=h.skillEvidence(['ラピッドスクリュー','受け流しの構え']);
+ assert.deepEqual(Array.from(evidence.jobs).sort(),['オーブストライカー','魔闘士'].sort());
+ assert.equal(evidence.preferredJob,'オーブストライカー');
+ assert.equal(h.preferredJob(['魔闘士','オーブストライカー']),'オーブストライカー');
+ assert.equal(h.preferredJob(['剣士','双剣士']),'双剣士');
+ assert.equal(h.preferredJob(['剣士','魔闘士']),'');
+ assert.equal(evidence.preferredJob,'オーブストライカー');
+ const hierarchy=h.skillEvidence(['ラピッドスクリュー']);
+ assert.equal(hierarchy.preferredJob,'オーブストライカー');
+});
+test('normal attack plus conflicting skill evidence resolves to Orb Striker',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({
+  specials:[],skills:['ラピッドスクリュー','受け流しの構え'],supers:[],
+  warnings:[],attributeHints:['水属性'],normalAttackJob:'オーブストライカー',
+  dualAttackSeen:true,dualAttackLevel:1
+ }));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:'',attributeIcon:'水属性'},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert(data.inferenceNotes.some(note=>note.includes('ジョブ：オーブストライカー')&&note.includes('通常攻撃')));
+ assert.equal(data.dualAttackSeen,true);
+});
 test('acquired super abilities are included in job evidence using derived-job eligibility rules',()=>{
  const {h}=setup();
  const evidence=h.skillEvidence(['癒しの恩寵']);
@@ -1103,6 +1130,6 @@ test('Orb Striker normal attack cannot infer its own job and uses color/position
  assert.doesNotMatch(matcher,/'オーブストライカー'\s*:/);
  assert.match(source,/knownJob==='オーブストライカー'&&cell\.row===1&&cell\.col===1/);
  assert.match(source,/isOrbNormalAttackBoxByColor\(image,cell\)/);
- assert.match(source,/通常攻撃セルの位置・色はジョブ推定に使わない/);
+ assert.match(source,/紺色系は双剣士とも共通するため、色・位置だけではジョブを確定しない/);
  assert.match(source,/if\(out\.job==='オーブストライカー'\)[\s\S]*?readAbilityCells\(image,i\+1,'オーブストライカー'\)/);
 });
