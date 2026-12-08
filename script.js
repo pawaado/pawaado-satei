@@ -1883,8 +1883,12 @@ function applyRecognizedPhotoAbilities(data,{replace=false}={}){
       def.types?.some(type=>!additiveTypes.has(type)));
     return variable&&(D.superJobEligible(def,data.job)||D.superJobEligible(def,job.value));
   });
-  // 全体入力では空配列でもリセットする。部分入力では確定値がある時だけ既存欄を置き換える。
-  if(replace||variableScoreSupers.length)window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
+  // ジョブ未確定なら通常特殊能力は先に反映し、ジョブ依存の超特殊能力だけ後で再判定する。
+  if(!hasAcademyJob()&&(data.supers||[]).length){
+    pendingPhotoAbilities={data,options:{replace:false}};
+  }
+  // 全体入力では空配列でもリセットする。ジョブ未確定時は既存の超特殊能力欄を消さず、後で再判定する。
+  if(hasAcademyJob()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
 
   return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers};
 }
@@ -1921,7 +1925,7 @@ window.__PAWAADO_IMPORT_ABILITIES_ONLY__=data=>{
 
 window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(isCalculating) throw new Error('計算が終わってから読み込んでください。');
-  if(data?.dataScreens>0)pendingPhotoBasics=null;
+  pendingPhotoBasics=null;
   const academyName=String(data?.academy||'');
   const detectedAcademyValid=!!jobsByAcademy[academyName];
   const targetAcademy=detectedAcademyValid?academyName:String(academy.value||'');
