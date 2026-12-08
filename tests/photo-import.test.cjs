@@ -1093,10 +1093,10 @@ test('ordinary special abilities are deferred until an attribute is selected',()
  const end=script.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
  const block=script.slice(start,end);
  assert(block.length>0);
- assert.match(block,/if\(!hasSpecialAccess\(\)\)\s*\{\s*pendingPhotoAbilities/);
- assert.match(block,/通常特殊能力は属性に応じて火・風・水の表示名が変わる/);
+ assert.match(block,/const hasAttribute=hasSpecialAccess\(\)/);
+ assert.match(block,/通常特殊能力は属性が確定した場合だけ反映する/);
+ assert.match(block,/const needsAttribute=!hasAttribute/);
 });
-
 
 test('super ability import waits for job only, not attribute',()=>{
  const script=fs.readFileSync(path.join(root,'script.js'),'utf8');
@@ -1104,6 +1104,13 @@ test('super ability import waits for job only, not attribute',()=>{
  const end=script.indexOf("window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{",start);
  const block=script.slice(start,end);
  assert(block.length>0);
- assert.match(block,/if\(!hasAcademyJob\(\)&&\(data\.supers\|\|\[\]\)\.length\)/);
- assert.match(block,/if\(hasAcademyJob\(\)&&\(replace\|\|variableScoreSupers\.length\)\)/);
+ assert.match(block,/const needsJob=!hasAcademyJob\(\)&&\(data\.supers\|\|\[\]\)\.length/);
+ assert.match(block,/if\(hasAcademyJob\(\)&&(replace\|\|variableScoreSupers\.length)\)/);
+ assert.match(block,/if\(hasAttribute\)\{[\s\S]*?for\(const entry of confirmedSupers\)/);
 });
+
+test('job inference failure warning uses the requested exact wording',()=>{
+ const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
+ assert(source.includes("out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');"));
+});
+
