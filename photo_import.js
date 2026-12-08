@@ -2970,10 +2970,12 @@
       else if(out.job!=='双剣士'&&out.job!=='オーブストライカー')
         out.warnings.push('ジョブ専用の通常攻撃を検出しました。ジョブを確認してください。');
     }
-    // 専用通常攻撃が画像で読めなかった場合は両ジョブとも初期Lv.1にする。
-    // 画像上にLv表示があるのに未読のケースを黙って初期値へ潰さない。
-    if(['双剣士','オーブストライカー'].includes(out.job)&&out.dualAttackLevel==null&&!out.dualAttackSeen)
-      out.dualAttackLevel=1;
+    // 双剣士・オーブストライカーの通常攻撃はジョブ取得時にLv.1を自動所持する。
+    // 画像からLvを読めた場合はその値を優先し、読めない場合（セル自体を検出できない場合も含む）はLv.1を補完する。
+    if(['双剣士','オーブストライカー'].includes(out.job)){
+      if(out.dualAttackLevel==null)out.dualAttackLevel=1;
+      out.dualAttackSeen=true;
+    }
     out.specials=[...new Set(out.specials)];
     const superMap=new Map();
     for(const s of out.supers){
