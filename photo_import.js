@@ -2914,6 +2914,20 @@
         }
       }
     }
+    // スキル情報から後段でオーブストライカーと推定できた場合も、確定後のジョブ条件で通常攻撃セルを再評価する。
+    // 通常攻撃セル自体はジョブ推定材料にせず、推定確定後の入力にだけ利用する。
+    if(out.job==='オーブストライカー'){
+      for(let i=0;i<images.length;i++){
+        const image=images[i];
+        if(!await matchesTemplate(image,'modal',[670,55,220,45]))continue;
+        const result=await readAbilityCells(image,i+1,'オーブストライカー');
+        if(result.normalAttackJob==='オーブストライカー'){
+          out.dualAttackSeen=true;
+          if(result.dualAttackLevel!=null)out.dualAttackLevel=Math.max(out.dualAttackLevel||0,result.dualAttackLevel);
+        }
+      }
+    }
+
     if(!out.job&&out.dataScreens>0&&!dataJobConflict&&!out.warnings.some(w=>w.includes('ジョブ'))){
       out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');
     }
