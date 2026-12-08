@@ -933,6 +933,12 @@ test('acquired super abilities are included in job evidence using derived-job el
  assert.deepEqual(Array.from(evidence.jobs),['僧侶']);
  assert.deepEqual(Array.from(evidence.matched),['癒しの恩寵']);
 });
+test('score-changing super ability narrows an unreadable job to its eligible job',()=>{
+ const {h}=setup();
+ const evidence=h.skillEvidence(['鉄壁の盾']);
+ assert.deepEqual(Array.from(evidence.jobs),['重戦士']);
+ assert.deepEqual(Array.from(evidence.matched),['鉄壁の盾']);
+});
 test('unreadable job and attribute are inferred from acquired skill and shown only in inference notes',async()=>{
  const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
  h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
@@ -945,6 +951,16 @@ test('unreadable job and attribute are inferred from acquired skill and shown on
  assert(data.inferenceNotes.some(note=>note.includes('ジョブ：オーブストライカー')));
  assert(data.inferenceNotes.some(note=>note.includes('属性：水属性')));
  assert.equal(data.warnings.some(note=>note.includes('ジョブを画像から読み取れません')),false);
+});
+test('score-changing super ability can infer job when job name and icon are unreadable',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[{name:'鉄壁の盾',level:1,confirmed:true}],warnings:[],attributeHints:[]}));
+ const data=await h.readImages([
+  {kind:'data',academy:'パワフルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'重戦士');
+ assert(data.inferenceNotes.some(note=>note.includes('ジョブ：重戦士')&&note.includes('超特殊能力')));
 });
 test('unreadable job is inferred from a uniquely job-restricted super ability',async()=>{
  const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
