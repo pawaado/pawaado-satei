@@ -2693,15 +2693,32 @@
   }
 
   function skillEvidence(names=[]){
+    // ジョブ推定には必殺技・アクションスキルだけでなく、超特殊能力も使う。
+    // 派生ジョブ（オーブストライカー等）は skillJobEligible の系統・親ジョブ判定を通す。
+    const evidenceDefs=(D.skillRankings?.skills||[]).filter(skill=>
+      ['必殺技','アクションスキル','超特殊能力'].includes(skill.category)
+    );
+    const normalizedNames=[...new Set(names.map(normalize).filter(Boolean))];
     const matched=[];
-    for(const name of new Set(names.map(normalize))){
-      for(const skill of SKILL_DEFS)if(normalize(skill.name)===name)matched.push(skill);
+    const jobSets=[];
+    for(const name of normalizedNames){
+      const definitions=evidenceDefs.filter(skill=>normalize(skill.name)===name);
+      if(!definitions.length)continue;
+      const eligible=new Set(definitions.flatMap(skill=>
+        JOBS.filter(job=>typeof D.skillJobEligible==='function'
+          ? D.skillJobEligible(skill,job)
+          : (skill.jobs||[]).includes(job))
+      ));
+      if(!eligible.size)continue;
+      matched.push(...definitions);
+      jobSets.push(eligible);
     }
-    const jobSets=matched.map(skill=>new Set((skill.jobs||[]).filter(job=>JOBS.includes(job))));
     let jobs=jobSets.length?[...jobSets[0]]:[];
     for(const candidates of jobSets.slice(1))jobs=jobs.filter(job=>candidates.has(job));
-    const attributes=[...new Set(matched.map(skill=>skill.attribute).filter(Boolean).map(value=>value+'属性'))];
-    return {jobs,attributes,matched:matched.map(skill=>skill.name)};
+    const attributes=[...new Set(matched
+      .filter(skill=>skill.category!=='超特殊能力')
+      .map(skill=>skill.attribute).filter(Boolean).map(value=>value+'属性'))];
+    return {jobs,attributes,matched:[...new Set(matched.map(skill=>skill.name))]};
   }
   async function readImages(images){
     const out={academy:'',job:'',attribute:'',exp:{},basic:{},specials:[],skills:[],supers:[],inferenceNotes:[],dualAttackLevel:null,dualAttackSeen:false,explicitPairMarks:{},trainingPatterns:[],warnings:[],dataScreens:0,abilityUpScreens:0};
@@ -2795,7 +2812,7 @@
         out.warnings.push(stem+'の○/◎判定が画像間で一致しません。表示を確認してください。');
       }
     }
-    const skillHints=skillEvidence([...recognizedSkills]);
+    const skillHints=skillEvidence([...recognizedSkills,...out.supers.map(entry=>entry?.name).filter(Boolean)]);
     out.skills=[...new Set(out.skills)];
     const allAttributeHints=new Set([...attributeHints,...skillHints.attributes]);
     // 属性アイコンを直接読めた場合は優先。読めない場合のみ、属性固有スキル等から一意に推定。
@@ -2835,7 +2852,7 @@
     if(directJob){
       out.job=directJob;
       if(skillHints.jobs.length===1&&skillHints.jobs[0]!==directJob){
-        out.warnings.push('取得済み必殺技・アクションスキルとジョブの読み取り結果が一致しません。ジョブを確認してください。');
+        out.warnings.push('取得済み必殺技・アクションスキル・超特殊能力とジョブの読み取り結果が一致しません。ジョブを確認してください。');
       }
     }else if(!dataJobConflict){
       const normalAttackJob=normalAttackJobs.size===1?[...normalAttackJobs][0]:'';
@@ -2853,20 +2870,20 @@
       }else if(primaryJobs.length===1){
         const primary=primaryJobs[0];
         if(skillHints.jobs.length&&!skillHints.jobs.includes(primary)){
-          out.warnings.push('ジョブアイコン・通常攻撃と取得済み必殺技・アクションスキルの候補が一致しません。ジョブを手動で確認してください。');
+          out.warnings.push('ジョブアイコン・通常攻撃と取得済み必殺技・アクションスキル・超特殊能力の候補が一致しません。ジョブを手動で確認してください。');
         }else{
           inferredJob=primary;
           const sources=[];
           if(iconJob)sources.push('ジョブアイコン');
           if(normalAttackJob)sources.push('通常攻撃のジョブ別画像');
-          if(skillHints.jobs.length)sources.push('取得済み必殺技・アクションスキル');
+          if(skillHints.jobs.length)sources.push('取得済み必殺技・アクションスキル・超特殊能力');
           out.inferenceNotes.push('ジョブ：'+inferredJob+'（'+sources.join('・')+'から推定）');
         }
       }else if(skillHints.jobs.length===1){
         inferredJob=skillHints.jobs[0];
-        out.inferenceNotes.push('ジョブ：'+inferredJob+'（取得済み必殺技・アクションスキルから推定）');
+        out.inferenceNotes.push('ジョブ：'+inferredJob+'（取得済み必殺技・アクションスキル・超特殊能力から推定）');
       }else if(skillHints.jobs.length>1){
-        out.warnings.push('取得済み必殺技・アクションスキルからジョブを一つに絞れませんでした。ジョブを手動で確認してください。');
+        out.warnings.push('取得済み必殺技・アクションスキル・超特殊能力からジョブを一つに絞れませんでした。ジョブを手動で確認してください。');
       }
       if(inferredJob){
         if(D.academies.some(row=>row[0]===out.academy&&row[1]===inferredJob))out.job=inferredJob;
