@@ -136,7 +136,12 @@ function mixedProjectedScore(st,exp,actions=null){`);
     assert.throws(()=>uniqueAnchor('',/^(\s*)TARGET$/gm),/anchor count 0/);
     assert.equal(uniqueAnchor('  TARGET',/^(\s*)TARGET$/gm),'  X');
     assert.throws(()=>uniqueAnchor(' TARGET\n TARGET',/^(\s*)TARGET$/gm),/anchor count 2/);
-    replaceScoped(/([ \\t]*)let bonus=0,used=0;/g,indent=>indent+'let bonus=0,used=0;\n'+indent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};','projection state initialization');
+    const initAnchor='let bonus=0,used=0;';
+    const initAt=fnBody.indexOf(initAnchor);
+    if(initAt<0||fnBody.indexOf(initAnchor,initAt+initAnchor.length)!==-1)throw Error('resforecast projection state initialization anchor');
+    const initLineStart=fnBody.lastIndexOf('\n',initAt)+1;
+    const initIndent=fnBody.slice(initLineStart,initAt);
+    fnBody=fnBody.slice(0,initAt)+initAnchor+'\n'+initIndent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+fnBody.slice(initAt+initAnchor.length);
     replaceScoped(/^([ \t]*)bonus\+=Number\(op\.gain\|\|0\);/gm,indent=>indent+`let gain=Number(op.gain||0);
     const mask=forecastResistanceMask(op);
     if(mask){
