@@ -1884,12 +1884,12 @@ function applyRecognizedPhotoAbilities(data,{replace=false}={}){
       def.types?.some(type=>!additiveTypes.has(type)));
     return variable&&(D.superJobEligible(def,data.job)||D.superJobEligible(def,job.value));
   });
-  // ジョブまたは属性が未確定なら、ジョブ依存の超特殊能力だけ後で再判定する。
-  if((!hasAcademyJob()||!hasSpecialAccess())&&(data.supers||[]).length){
+  // 超特殊能力の査定に必要なのはジョブ。属性未確定だけでは保留しない。
+  if(!hasAcademyJob()&&(data.supers||[]).length){
     pendingPhotoAbilities={data,options:{replace:false}};
   }
-  // 全体入力では空配列でもリセットする。ジョブ・属性が揃うまでは超特殊能力の欄を変更しない。
-  if(hasAcademyJob()&&hasSpecialAccess()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
+  // 全体入力では空配列でもリセットする。ジョブが確定していれば属性未選択でも反映する。
+  if(hasAcademyJob()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
 
   return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers};
 }
