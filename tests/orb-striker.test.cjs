@@ -61,7 +61,7 @@ test('Worker treats Orb Striker as magic job for normal specials and magic base 
 test('real screenshot-derived job icon and header reference masks are embedded for photo reading',()=>{
  const source=read('photo_import.js');
  const match=[...source.matchAll(/'オーブストライカー':'([^']+)'/g)].map(m=>m[1]);
- assert.equal(match.length,2);
+ assert.equal(match.length,3);
  assert.equal(Buffer.from(match[0],'base64').length,256,'16x16 grayscale icon');
  assert.equal(Buffer.from(match[1],'base64').length,192,'96x16 packed 1-bit header mask');
 });
