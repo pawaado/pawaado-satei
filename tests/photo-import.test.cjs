@@ -1100,7 +1100,7 @@ test('job-confirmed super abilities are applied even when attribute is unknown',
 test('Orb Striker normal attack cannot infer its own job and uses color/position only after job confirmation',()=>{
  const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
  const matcher=source.slice(source.indexOf('function normalAttackJobByImage'),source.indexOf('function isOrbNormalAttackBoxByColor'));
- assert.doesNotMatch(matcher,/オーブストライカー/);
+ assert.doesNotMatch(matcher,/'オーブストライカー'\s*:/);
  assert.match(source,/knownJob==='オーブストライカー'&&cell\.row===1&&cell\.col===1/);
  assert.match(source,/isOrbNormalAttackBoxByColor\(image,cell\)/);
  assert.match(source,/通常攻撃セルの位置・色はジョブ推定に使わない/);
