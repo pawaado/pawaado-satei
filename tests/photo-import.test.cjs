@@ -1130,6 +1130,6 @@ test('Orb Striker normal attack cannot infer its own job and uses color/position
  assert.doesNotMatch(matcher,/'オーブストライカー'\s*:/);
  assert.match(source,/knownJob==='オーブストライカー'&&cell\.row===1&&cell\.col===1/);
  assert.match(source,/isOrbNormalAttackBoxByColor\(image,cell\)/);
- assert.match(source,/通常攻撃は候補として扱い、色だけでジョブを確定しない/);
+ assert.match(source,/紺色系は双剣士とも共通するため、色・位置だけではジョブを確定しない/);
  assert.match(source,/if\(out\.job==='オーブストライカー'\)[\s\S]*?readAbilityCells\(image,i\+1,'オーブストライカー'\)/);
 });
