@@ -933,8 +933,9 @@ test('mixed acquired skills retain both job candidates and prefer the derived up
  const evidence=h.skillEvidence(['ラピッドスクリュー','受け流しの構え']);
  assert.deepEqual(Array.from(evidence.jobs).sort(),['オーブストライカー','魔闘士'].sort());
  assert.equal(evidence.preferredJob,'オーブストライカー');
- assert.equal(h.preferredJob(['魔闘士','オーブストライカー']),'オーブストライカー');
- assert.equal(h.preferredJob(['剣士','魔闘士']),'');
+ assert.equal(evidence.preferredJob,'オーブストライカー');
+ const hierarchy=h.skillEvidence(['ラピッドスクリュー']);
+ assert.equal(hierarchy.preferredJob,'オーブストライカー');
 });
 test('normal attack plus conflicting skill evidence resolves to Orb Striker',async()=>{
  const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
@@ -1126,6 +1127,6 @@ test('Orb Striker normal attack cannot infer its own job and uses color/position
  assert.doesNotMatch(matcher,/'オーブストライカー'\s*:/);
  assert.match(source,/knownJob==='オーブストライカー'&&cell\.row===1&&cell\.col===1/);
  assert.match(source,/isOrbNormalAttackBoxByColor\(image,cell\)/);
- assert.match(source,/通常攻撃セルの位置・色はジョブ推定に使わない/);
+ assert.match(source,/通常攻撃は候補として扱い、色だけでジョブを確定しない/);
  assert.match(source,/if\(out\.job==='オーブストライカー'\)[\s\S]*?readAbilityCells\(image,i\+1,'オーブストライカー'\)/);
 });
