@@ -1124,6 +1124,32 @@ test('job-confirmed super abilities are applied even when attribute is unknown',
  assert.equal(context.pendingPhotoAbilities,null);
 });
 
+test('confirmed Orb Striker receives normal attack Lv.1 when its level cannot be read',async()=>{
+ const {h}=setup();h.stubReads();h.stubAbilityResults(async()=>({
+  specials:[],skills:[],supers:[],warnings:[],attributeHints:[],
+  normalAttackJob:'',dualAttackSeen:false,dualAttackLevel:null
+ }));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:'オーブストライカー'},
+  {kind:'basic',job:'オーブストライカー',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert.equal(data.dualAttackSeen,true);
+ assert.equal(data.dualAttackLevel,1);
+});
+test('readable normal attack level is preserved instead of being replaced with Lv.1',async()=>{
+ const {h}=setup();h.stubReads();h.stubAbilityResults(async()=>({
+  specials:[],skills:[],supers:[],warnings:[],attributeHints:[],
+  normalAttackJob:'双剣士',dualAttackSeen:true,dualAttackLevel:4
+ }));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:'双剣士'},
+  {kind:'basic',job:'双剣士',exp:100}
+ ]);
+ assert.equal(data.job,'双剣士');
+ assert.equal(data.dualAttackSeen,true);
+ assert.equal(data.dualAttackLevel,4);
+});
 test('Orb Striker normal attack cannot infer its own job and uses color/position only after job confirmation',()=>{
  const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
  const matcher=source.slice(source.indexOf('function normalAttackJobByImage'),source.indexOf('function isOrbNormalAttackBoxByColor'));
