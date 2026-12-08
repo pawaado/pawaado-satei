@@ -2898,7 +2898,7 @@
       }
     }
     if(!out.job&&out.dataScreens>0&&!dataJobConflict&&!out.warnings.some(w=>w.includes('ジョブ'))){
-      out.warnings.push('取得済の必殺技等からジョブを推定できませんでした。ジョブを選択してください。');
+      out.warnings.push('取得済の必殺技等からジョブを推定できませんでした');
     }
 
     // 各訓練画像の左側に表示されている現在経験点を、そのパターンの基準値にする。
