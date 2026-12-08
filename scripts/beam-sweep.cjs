@@ -136,11 +136,11 @@ function mixedProjectedScore(st,exp,actions=null){`);
     assert.throws(()=>uniqueAnchor('',/^(\s*)TARGET$/gm),/anchor count 0/);
     assert.equal(uniqueAnchor('  TARGET',/^(\s*)TARGET$/gm),'  X');
     assert.throws(()=>uniqueAnchor(' TARGET\n TARGET',/^(\s*)TARGET$/gm),/anchor count 2/);
-    const initFixture="  let bonus=0,used=0;\n  text.replace('let bonus=0,used=0;','let bonus=0,used=0;');";
-    assert.equal([...initFixture.matchAll(initPattern)].length,1,'ignore declaration text inside replace string literals');
     // conflict+forecast composition may extend the same declaration before
     // resistance forecasting is applied. Accept either exact legal form.
     const initPattern=/^[ \t]*let bonus=0,used=0(?:,forecastBits=0n,forecastLevels=new Set\(\),forecastEntries=new Set\(\),forecastCategories=new Set\(\))?;[ \t]*$/gm;
+    const initFixture="  let bonus=0,used=0;\n  text.replace('let bonus=0,used=0;','let bonus=0,used=0;');";
+    assert.equal([...initFixture.matchAll(initPattern)].length,1,'ignore declaration text inside replace string literals');
     const initMatches=[...fnBody.matchAll(initPattern)];
     assert.equal(initMatches.length,1,'resforecast initialization declaration count');
     const initAt=initMatches[0].index+initMatches[0][0].length;
