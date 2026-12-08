@@ -930,7 +930,7 @@ test('unreadable job and attribute are inferred from acquired skill and shown on
  const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
  h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
  const data=await h.readImages([
-  {kind:'data',academy:'カジナイトアカデミー',dataJob:''},
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:''},
   {kind:'basic',job:'',exp:100}
  ]);
  assert.equal(data.job,'オーブストライカー');
