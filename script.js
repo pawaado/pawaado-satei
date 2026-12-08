@@ -1836,8 +1836,11 @@ window.__PAWAADO_IMPORT_TRAINING_PHOTOS__=patterns=>{
 };
 
 function applyRecognizedPhotoAbilities(data,{replace=false}={}){
-  // 属性未確定でも、画像から名前を確定できた通常特殊能力は先に反映する。
-  // 属性未確定で操作UIがロックされていても、取得状態の自動入力は妨げない。
+  // 通常特殊能力は属性に応じて火・風・水の表示名が変わるため、属性未確定なら入力を保留する。
+  if(!hasSpecialAccess()){
+    pendingPhotoAbilities={data,options:{replace}};
+    return {owned:[],confirmedSupers:[],resistanceSupers:[],variableScoreSupers:[],deferred:true};
+  }
   pendingPhotoAbilities=null;
   const owned=new Set(data.specials||[]);
   const explicitPairMarks=data.explicitPairMarks||{};
@@ -1882,7 +1885,6 @@ function applyRecognizedPhotoAbilities(data,{replace=false}={}){
     return variable&&(D.superJobEligible(def,data.job)||D.superJobEligible(def,job.value));
   });
   // ジョブまたは属性が未確定なら、ジョブ依存の超特殊能力だけ後で再判定する。
-  // 通常特殊能力は上で先に反映済みなので、ジョブ未読を理由に捨てない。
   if((!hasAcademyJob()||!hasSpecialAccess())&&(data.supers||[]).length){
     pendingPhotoAbilities={data,options:{replace:false}};
   }
