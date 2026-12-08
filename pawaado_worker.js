@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261204-single-parallel2', './skill_master.js?v=20261204-single-parallel2');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
@@ -1099,7 +1099,7 @@ function constrainedInitialState(exp){
   }
   return state;
 }
-function optimizeMixedAsync(exp){
+function* mixedSearchSteps(exp){
   clearMixedSearchCaches();
   const init=constrainedInitialState(exp);
   let states=new Map([[mixedStateKey(init),init]]);
@@ -1147,7 +1147,7 @@ function optimizeMixedAsync(exp){
     }
 
     if(!expanded) break;
-    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;
+    states=next.size>stateLimit?(yield {next,limit:stateLimit}):next;
 
   }
 
@@ -1156,6 +1156,95 @@ function optimizeMixedAsync(exp){
   return best;
 }
 
+function optimizeMixedAsync(exp){
+  const search=mixedSearchSteps(exp);
+  let step=search.next();
+  while(!step.done){
+    const {next,limit}=step.value;
+    step=search.next(mixedPrune(next,limit,exp));
+  }
+  return step.value;
+}
+function projectedStateSnapshot(st){
+  // Only fields needed by candidate evaluation. Never clone the ancestry.
+  return {cost:st.cost,score:st.score,levels:st.levels,life:st.life,bits:st.bits,
+    dualLevel:st.dualLevel,candidateBits:st.candidateBits,
+    candidateLevels:st.candidateLevels,candidateCategoryOwners:st.candidateCategoryOwners,
+    usedCost:st.usedCost,itemLen:st.itemLen};
+}
+function createProjectionWorker(url,payload){
+  const worker=new Worker(url);
+  let closed=false,pending=null;
+  function fail(error){
+    if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(error);}
+  }
+  worker.onmessage=event=>{
+    const d=event.data||{};
+    if(!pending)return;
+    if(d.type==='projection-error'){fail(new Error(d.message));return;}
+    if(d.type!==pending.type){fail(new Error('projection response mismatch'));return;}
+    const p=pending;pending=null;clearTimeout(p.timer);p.resolve(d);
+  };
+  worker.onerror=event=>fail(new Error(event.message||'projection worker failed'));
+  worker.onmessageerror=()=>fail(new Error('projection worker clone failed'));
+  function request(message,type){
+    return new Promise((resolve,reject)=>{
+      if(closed||pending){reject(new Error('projection worker unavailable'));return;}
+      pending={resolve,reject,type,timer:setTimeout(()=>fail(new Error('projection worker timeout')),30000)};
+      try{worker.postMessage(message);}catch(e){fail(e);}
+    });
+  }
+  return {ready:()=>request({type:'projection-init',payload},'projection-ready'),
+    evaluate:async(states,exp)=>(await request({type:'projection-batch',states,exp},'projection-result')).scores,
+    close(){closed=true;fail(new Error('projection worker closed'));worker.terminate();}};
+}
+async function optimizeMixedParallel(exp,payload){
+  const pool=[];
+  const search=mixedSearchSteps(exp);
+  let step=search.next(),parallelBatches=0;
+  try{
+    // Start child workers only for a large frontier. The coordinator is the third lane.
+    while(!step.done){
+      const {next,limit}=step.value;
+      const pending=Array.from(next.values()).filter(st=>!Number.isFinite(st._mixedProjected));
+      if(pending.length>=12000){
+        try{
+          if(!pool.length){
+            for(let i=0;i<2;i++)pool.push(createProjectionWorker(self.location.href,payload));
+            await Promise.all(pool.map(w=>w.ready()));
+          }
+          const n=Math.ceil(pending.length/3);
+          const groups=[pending.slice(n,2*n),pending.slice(2*n)];
+          const remote=Promise.all(groups.map((group,i)=>pool[i].evaluate(group.map(projectedStateSnapshot),exp)));
+          // Attach rejection immediately, even while the coordinator is calculating.
+          remote.catch(()=>{});
+          for(let i=0;i<n;i++)pending[i]._mixedProjected=mixedProjectedScore(pending[i],exp,pending[i]._mixedActions||null);
+          const scores=await remote;
+          for(let i=0;i<groups.length;i++){
+            if(!Array.isArray(scores[i])||scores[i].length!==groups[i].length||!scores[i].every(Number.isFinite))
+              throw new Error('invalid projection result');
+          }
+          for(let i=0;i<groups.length;i++)for(let j=0;j<groups[i].length;j++)groups[i][j]._mixedProjected=scores[i][j];
+          parallelBatches++;
+        }catch(error){
+          if(payload.parallelProjectionStrict)throw error;
+          // Preserve the original search and locally evaluate any remaining states.
+          for(const w of pool)w.close();
+          pool.length=0;
+          while(!step.done){
+            const {next,limit}=step.value;
+            step=search.next(mixedPrune(next,limit,exp));
+          }
+          return step.value;
+        }
+      }
+      // Keep the same global stable ranking and frontier width.
+      step=search.next(mixedPrune(next,limit,exp));
+    }
+    if(payload.parallelProjectionStrict&&!parallelBatches)throw new Error('no parallel frontier evaluated');
+    return step.value;
+  }finally{for(const w of pool)w.close();}
+}
 function __workerPayloadConfigKey(payload){
   const dualPart=[
     payload.isDualSwordsman?1:0,
@@ -1346,6 +1435,23 @@ function collapseDualResultItems(items){
 let __workerConfigKey='';
 self.onmessage=async(event)=>{
   const data=event.data||{};
+  if(data.type==='projection-init'||data.type==='projection-batch'){
+    try{
+      if(data.type==='projection-init'){
+        __applyWorkerPayload(data.payload||{});
+        clearMixedSearchCaches();
+        self.postMessage({type:'projection-ready'});
+      }else{
+        const scores=data.states.map(st=>{
+          const score=mixedProjectedScore(st,data.exp);
+          st._mixedActions=null;
+          return score;
+        });
+        self.postMessage({type:'projection-result',scores});
+      }
+    }catch(error){self.postMessage({type:'projection-error',message:error?.message||String(error)});}
+    return;
+  }
   if(data.type!=='calculate') return;
 
   try{
@@ -1360,7 +1466,10 @@ self.onmessage=async(event)=>{
       const req=Number(DUAL_MASTER.levels?.[workerDualLevel]?.reqDex||0);
       if(dex<req) throw new Error(`取得条件を満たしていません（通常攻撃 Lv.${workerDualLevel}には器用さ${req}以上が必要です）。`);
     }
-    const finalCandidate=await optimizeMixedAsync(exp);
+    // Opt-in until the dedicated single-pattern benchmark confirms improvement.
+    const useParallel=payload.parallelProjection===true&&typeof Worker==='function'&&
+      !!self.location?.href&&costSum(exp)>=5000;
+    const finalCandidate=useParallel?await optimizeMixedParallel(exp,payload):await optimizeMixedAsync(exp);
     const items=collapseDualResultItems(restoreItems(finalCandidate).map(item=>({...item})));
 
     self.postMessage({
