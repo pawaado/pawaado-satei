@@ -136,12 +136,15 @@ function mixedProjectedScore(st,exp,actions=null){`);
     assert.throws(()=>uniqueAnchor('',/^(\s*)TARGET$/gm),/anchor count 0/);
     assert.equal(uniqueAnchor('  TARGET',/^(\s*)TARGET$/gm),'  X');
     assert.throws(()=>uniqueAnchor(' TARGET\n TARGET',/^(\s*)TARGET$/gm),/anchor count 2/);
-    const initAnchor='let bonus=0,used=0;';
-    const initAt=fnBody.indexOf(initAnchor);
-    if(initAt<0||fnBody.indexOf(initAnchor,initAt+initAnchor.length)!==-1)throw Error('resforecast projection state initialization anchor');
-    const initLineStart=fnBody.lastIndexOf('\n',initAt)+1;
-    const initIndent=fnBody.slice(initLineStart,initAt);
-    fnBody=fnBody.slice(0,initAt)+initAnchor+'\n'+initIndent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+fnBody.slice(initAt+initAnchor.length);
+    // conflict+forecast composition may extend the same declaration before
+    // resistance forecasting is applied. Accept either exact legal form.
+    const initPattern=/let bonus=0,used=0(?:,forecastBits=0n,forecastLevels=new Set\\(\\),forecastEntries=new Set\\(\\),forecastCategories=new Set\\(\\))?;/g;
+    const initMatches=[...fnBody.matchAll(initPattern)];
+    assert.equal(initMatches.length,1,'resforecast initialization declaration count');
+    const initAt=initMatches[0].index+initMatches[0][0].length;
+    const initLineStart=fnBody.lastIndexOf('\\n',initMatches[0].index)+1;
+    const initIndent=fnBody.slice(initLineStart,initMatches[0].index);
+    fnBody=fnBody.slice(0,initAt)+'\\n'+initIndent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+fnBody.slice(initAt);
     replaceScoped(/^([ \t]*)bonus\+=Number\(op\.gain\|\|0\);/gm,indent=>indent+`let gain=Number(op.gain||0);
     const mask=forecastResistanceMask(op);
     if(mask){
