@@ -2838,27 +2838,30 @@
         out.warnings.push('取得済み必殺技・アクションスキルとジョブの読み取り結果が一致しません。ジョブを確認してください。');
       }
     }else if(!dataJobConflict){
-      const evidenceJobs=[...new Set([...(iconJob?[iconJob]:[]),...(skillHints.jobs.length===1?skillHints.jobs:[]),...normalAttackJobs])];
+      const normalAttackJob=normalAttackJobs.size===1?[...normalAttackJobs][0]:'';
+      const primaryJobs=[...new Set([...(iconJob?[iconJob]:[]),...(normalAttackJob?[normalAttackJob]:[])])];
       if(partialTextJob){
-        if(evidenceJobs.length&&evidenceJobs.every(job=>job===partialTextJob)){
+        const corroborating=[...primaryJobs,...(skillHints.jobs.length===1?skillHints.jobs:[])];
+        if(corroborating.every(job=>job===partialTextJob)){
           inferredJob=partialTextJob;
           out.inferenceNotes.push('ジョブ：'+inferredJob+'（能力アップ画面の部分読み取りと他の情報から推定）');
-        }else if(!evidenceJobs.length){
-          inferredJob=partialTextJob;
-          out.inferenceNotes.push('ジョブ：'+inferredJob+'（能力アップ画面の部分読み取りから推定）');
         }else{
           out.warnings.push('ジョブ名の部分読み取りと他の情報が一致しません。ジョブを手動で確認してください。');
         }
-      }else if(normalAttackJobs.size>1){
-        out.warnings.push('通常攻撃のジョブ別画像判定が一致しません。ジョブを手動で確認してください。');
-      }else if(iconJob&&skillHints.jobs.length){
-        if(skillHints.jobs.includes(iconJob)){
-          inferredJob=iconJob;
-          out.inferenceNotes.push('ジョブ：'+inferredJob+'（ジョブアイコン・取得済みスキルから推定）');
-        }else out.warnings.push('ジョブアイコンと取得済み必殺技・アクションスキルの候補が一致しません。ジョブを手動で確認してください。');
-      }else if(iconJob){
-        inferredJob=iconJob;
-        out.inferenceNotes.push('ジョブ：'+inferredJob+'（ジョブアイコンから推定）');
+      }else if(normalAttackJobs.size>1||primaryJobs.length>1){
+        out.warnings.push('ジョブアイコン・通常攻撃のジョブ別画像判定が一致しません。ジョブを手動で確認してください。');
+      }else if(primaryJobs.length===1){
+        const primary=primaryJobs[0];
+        if(skillHints.jobs.length&&!skillHints.jobs.includes(primary)){
+          out.warnings.push('ジョブアイコン・通常攻撃と取得済み必殺技・アクションスキルの候補が一致しません。ジョブを手動で確認してください。');
+        }else{
+          inferredJob=primary;
+          const sources=[];
+          if(iconJob)sources.push('ジョブアイコン');
+          if(normalAttackJob)sources.push('通常攻撃のジョブ別画像');
+          if(skillHints.jobs.length)sources.push('取得済み必殺技・アクションスキル');
+          out.inferenceNotes.push('ジョブ：'+inferredJob+'（'+sources.join('・')+'から推定）');
+        }
       }else if(skillHints.jobs.length===1){
         inferredJob=skillHints.jobs[0];
         out.inferenceNotes.push('ジョブ：'+inferredJob+'（取得済み必殺技・アクションスキルから推定）');
