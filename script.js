@@ -367,7 +367,7 @@ function updateJobs(){
   job.innerHTML=''; job.add(opt('ジョブを選択',''));
   jobs.forEach(j=>job.add(opt(j)));
   job.disabled=!academy.value;
-  pendingPhotoAbilities=null;pendingSuperPrerequisites.clear();
+  pendingPhotoAbilities=null;pendingPhotoBasics=null;pendingSuperPrerequisites.clear();
   clearCustomConditionsState();
   candidateSkills.clear();candidateSkillConditions.clear();
   updateInputAvailabilityUI();
