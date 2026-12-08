@@ -16,10 +16,11 @@ function setup(){
   vm.runInContext(fs.readFileSync(path.join(root,'skill_master.js'),'utf8'),c);
   let source=process.env.PHOTO_SOURCE?fs.readFileSync(process.env.PHOTO_SOURCE,'utf8'):fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
   const hooks=`
-  window.h={jobFromText,profileIdentityOf,skillEvidence,dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
+  window.h={jobFromText,profileIdentityOf,skillEvidence,normalAttackJobByImage,normalAttackMasks:{orb:ORB_NORMAL_ATTACK_LV1_MASKS,dual:HYBRID_ABILITY_MASKS[DUAL_NORMAL_ATTACK]},dataJobFromHeader,dataJobByIcon,dataAttributeByIcon,attributeFromRgbPixels,dataJobByHeaderImage,jobNameFromScores,jobNameFromIconScores,byteCorrelation,abilityByImage,classifyMarkCrossingScore,nativeMarkRun,abilityNameExactByImage,isSuperAbilityCellByColor,readAbilityCells,readImages,readTrainingPattern,levelByImage,matchesTemplate,academyOf,academyNameFromScores,cellAbility,findSpecials,classifyTrainingGlyph,classifyTrainingCurrentGlyph,classifyGlyph,decodeMask,digitSequenceToNumber,pairMarkByImage,abilityMasks:HYBRID_ABILITY_MASKS,trainingCurrentDigitMasks:TRAINING_CURRENT_DIGIT_MASKS,trainingGainColorMasks:TRAINING_GAIN_COLOR_MASKS,hybridLevelMasks:HYBRID_LEVEL_MASKS,
    stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||'',source:im.dataJob?'icon':''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],skills:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
    stubAbilityResults(fn){readAbilityCells=fn;},
    stubNoAbilityUpJob(){jobOf=async()=>({job:''});},
+   stubJobCandidate(job){jobOf=async()=>({job,candidate:true,raw:'partial'});},
     stubAttributeIcon(fn){dataAttributeByIcon=fn;},
    stubDataJobHeader(raw){dataJobByIcon=()=>'';textAt=async()=>({text:raw,confidence:99});},
    stubDataJobScores(scores){grayIconVector=()=>new Uint8Array(256);let i=0;byteMse=()=>Number(scores[i++]??99999);},
@@ -536,7 +537,7 @@ test('training patterns and recognized abilities are still applied when characte
  assert(importedTraining);assert.equal(importedTraining.length,2);
  assert(importedAbilities);assert(importedAbilities.specials.includes('物理攻撃○'));
  assert.equal(importedAbilities.supers.find(x=>x.name==='不滅')?.level,2);
- assert.equal(get('photoStatus').textContent,'自動入力しました。');
+ assert.equal(get('photoStatus').textContent,'読み取れた項目を自動入力しました。未読・推定項目を確認してください。');
  assert.equal(get('photoUncertain').hidden,false);
  assert.doesNotMatch(get('photoStatus').textContent,/失敗/);
 });
@@ -926,6 +927,18 @@ test('exact acquired skill names provide unique job and attribute evidence',()=>
  assert.deepEqual(Array.from(evidence.jobs),['オーブストライカー']);
  assert.deepEqual(Array.from(evidence.attributes),['水属性']);
 });
+test('acquired super abilities are included in job evidence using derived-job eligibility rules',()=>{
+ const {h}=setup();
+ const evidence=h.skillEvidence(['癒しの恩寵']);
+ assert.deepEqual(Array.from(evidence.jobs),['僧侶']);
+ assert.deepEqual(Array.from(evidence.matched),['癒しの恩寵']);
+});
+test('score-changing super ability narrows an unreadable job to its eligible job',()=>{
+ const {h}=setup();
+ const evidence=h.skillEvidence(['鉄壁の盾']);
+ assert.deepEqual(Array.from(evidence.jobs),['重戦士']);
+ assert.deepEqual(Array.from(evidence.matched),['鉄壁の盾']);
+});
 test('unreadable job and attribute are inferred from acquired skill and shown only in inference notes',async()=>{
  const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
  h.stubAbilityResults(async()=>({specials:[],skills:['ラピッドスクリュー'],supers:[],warnings:[],attributeHints:[]}));
@@ -938,6 +951,27 @@ test('unreadable job and attribute are inferred from acquired skill and shown on
  assert(data.inferenceNotes.some(note=>note.includes('ジョブ：オーブストライカー')));
  assert(data.inferenceNotes.some(note=>note.includes('属性：水属性')));
  assert.equal(data.warnings.some(note=>note.includes('ジョブを画像から読み取れません')),false);
+});
+test('score-changing super ability can infer job when job name and icon are unreadable',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[{name:'鉄壁の盾',level:1,confirmed:true}],warnings:[],attributeHints:[]}));
+ const data=await h.readImages([
+  {kind:'data',academy:'パワフルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'重戦士');
+ assert(data.inferenceNotes.some(note=>note.includes('ジョブ：重戦士')&&note.includes('超特殊能力')));
+});
+test('unreadable job is inferred from a uniquely job-restricted super ability',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[{name:'癒しの恩寵',level:1,confirmed:true}],warnings:[],attributeHints:[]}));
+ const data=await h.readImages([
+  {kind:'data',academy:'パワフルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'僧侶');
+ assert(data.inferenceNotes.some(note=>note.includes('ジョブ：僧侶')&&note.includes('超特殊能力')));
+ assert.equal(data.warnings.some(note=>note.includes('ジョブを画像から特定できません')),false);
 });
 test('directly recognized job and attribute do not receive inference notes',async()=>{
  const {h}=setup();h.stubReads();
@@ -976,4 +1010,69 @@ test('conflicting recognized attribute icons are not auto-selected',async()=>{
  ]);
  assert.equal(data.attribute,'');
  assert(data.warnings.some(w=>w.includes('属性マークの読み取り値が画像間で一致しません')));
+});
+
+test('normal attack image masks identify オーブストライカー without job OCR or icon',()=>{
+ const {h}=setup();
+ const encoded=h.normalAttackMasks.orb[0];
+ h.stubAbilityMask(encoded);
+ assert.equal(h.normalAttackJobByImage({}, {rect:[713,295,136,34],row:1,col:1,superCell:false}),'オーブストライカー');
+});
+test('normal attack cell evidence infers オーブストライカー when text, icon and skills are unreadable',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[],warnings:[],attributeHints:[],normalAttackJob:'オーブストライカー'}));
+ const data=await h.readImages([
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert(data.inferenceNotes.some(note=>note.includes('通常攻撃のジョブ別画像')));
+ assert(!data.warnings.some(note=>note.includes('ジョブを画像から特定できません')));
+});
+test('normal attack job conflict is not silently resolved',async()=>{
+ const {h}=setup();h.stubReads();h.stubNoAbilityUpJob();
+ h.stubAbilityResults(async()=>({specials:[],skills:[],supers:[],warnings:[],attributeHints:[],normalAttackJob:'オーブストライカー'}));
+ const data=await h.readImages([
+  {kind:'data',academy:'パワフルアカデミー',dataJob:''},
+  {kind:'basic',job:'',exp:100}
+ ]);
+ assert.equal(data.job,'');
+ assert(data.warnings.some(note=>note.includes('アカデミーの所属ジョブ')));
+});
+
+test('partial ability-up job OCR is corroborated by the data-screen icon',async()=>{
+ const {h}=setup();h.stubReads();h.stubJobCandidate('オーブストライカー');
+ const data=await h.readImages([
+  {kind:'basic',job:'',exp:100},
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:'オーブストライカー'}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert(data.inferenceNotes.some(note=>note.includes('部分読み取りと他の情報')));
+ assert(!data.warnings.some(note=>note.includes('ジョブ名の部分読み取りと他の情報が一致しません')));
+});
+test('partial photo import contracts retain EXP and defer job-dependent basics',()=>{
+ const script=fs.readFileSync(path.join(root,'script.js'),'utf8');
+ const start=script.indexOf('window.__PAWAADO_IMPORT_PHOTO__=data=>{');
+ const end=script.indexOf("document.getElementById('calcBtn')",start);
+ const importer=script.slice(start,end);
+ assert.match(importer,/const detectedAcademyValid=/);
+ assert.match(importer,/if\(validExpCount\)\{/);
+ assert.match(importer,/pendingPhotoBasics=data\.basic\|\|null/);
+ assert.match(importer,/if\(data\.dataScreens>0\)applyRecognizedPhotoAbilities/);
+ assert.doesNotMatch(importer,/if\(!jobsByAcademy\[data\.academy\].*throw/);
+});
+test('missing paired screenshot no longer blocks readable screen import',()=>{
+ const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
+ assert.match(source,/const hasCharacterScreens=hasData\|\|hasAbilityUp/);
+ assert.doesNotMatch(source,/if\(hasAbilityUp&&!hasData\)[\s\S]{0,180}return/);
+ assert.doesNotMatch(source,/if\(hasData&&!hasAbilityUp&&!hasTraining\)[\s\S]{0,180}return/);
+});
+
+test('readAbilityCells captures the job from the first normal-attack cell even with unreadable OCR',async()=>{
+ const {h}=setup();
+ h.stubOneRawAbilityCell(1,1);
+ h.stubAbilityMask(h.normalAttackMasks.orb[0]);
+ const result=await h.readAbilityCells({},1,'');
+ assert.equal(result.normalAttackJob,'オーブストライカー');
+ assert.equal(result.dualAttackSeen,true);
 });
