@@ -367,7 +367,7 @@ function updateJobs(){
   job.innerHTML=''; job.add(opt('ジョブを選択',''));
   jobs.forEach(j=>job.add(opt(j)));
   job.disabled=!academy.value;
-  pendingPhotoAbilities=null;pendingPhotoBasics=null;pendingSuperPrerequisites.clear();
+  pendingPhotoAbilities=null;pendingSuperPrerequisites.clear();
   clearCustomConditionsState();
   candidateSkills.clear();candidateSkillConditions.clear();
   updateInputAvailabilityUI();
@@ -1921,6 +1921,7 @@ window.__PAWAADO_IMPORT_ABILITIES_ONLY__=data=>{
 
 window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(isCalculating) throw new Error('計算が終わってから読み込んでください。');
+  if(data?.dataScreens>0)pendingPhotoBasics=null;
   const academyName=String(data?.academy||'');
   const detectedAcademyValid=!!jobsByAcademy[academyName];
   const targetAcademy=detectedAcademyValid?academyName:String(academy.value||'');
@@ -1972,7 +1973,7 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(overLimit.length)addWarning('経験点が保持上限を超えている項目があります。経験点を確認してください。');
 
   let validBasicCount=0;
-  if(row){
+  if(row&&data.dataScreens>0){
     pendingPhotoBasics=null;
     basicNames.forEach((n,i)=>{
       basicHints[n]=0;
@@ -1984,10 +1985,10 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
       if(valid)validBasicCount++;
       applyBasicVisual(n);
     });
-  }else{
+  }else if(data.dataScreens>0){
     pendingPhotoBasics=data.basic||null;
   }
-  if(row&&validBasicCount<basicNames.length){
+  if(row&&data.dataScreens>0&&validBasicCount<basicNames.length){
     // 項目名まで示した警告と、抽象的な「基本能力を一部...」を重複表示しない。
     const alreadyDetailed=warnings.some(message=>basicNames.some(name=>
       message.includes(name+'を画像比較で読み取れませんでした') ||
@@ -2001,7 +2002,7 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
     const dualLevel=Number(data.dualAttackLevel);
     window.__PAWAADO_SET_DUAL_ATTACK__?.(Number.isInteger(dualLevel)&&dualLevel>=1&&dualLevel<=6?dualLevel:1,0);
   }
-  applyRecognizedPhotoAbilities(data,{replace:true});
+  if(data.dataScreens>0)applyRecognizedPhotoAbilities(data,{replace:true});
   calcResultCache.clear();validateAllInline();
   document.getElementById('result').textContent='';
   document.dispatchEvent(new Event('change',{bubbles:true}));
