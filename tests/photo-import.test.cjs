@@ -20,6 +20,7 @@ function setup(){
    stubReads(){dataAttributeByIcon=im=>im.attributeIcon||'';matchesTemplate=async(im,name)=>name==='modal'?im.kind==='data':name==='basic';academyOf=async im=>im.academy||'パワフルアカデミー';profileIdentityOf=async im=>({job:im.dataJob||'',source:im.dataJob?'icon':''});basicByImageStrict=()=>50;readAbilityCells=async im=>({specials:[],skills:[],supers:[],warnings:[],explicitPairMarks:im.marks||{},explicitPairConfidence:im.confidence||{}});readTrainingPattern=async im=>im.training||null;jobOf=async im=>({job:im.job||'剣士'});numericRow=async im=>[im.exp??100,100,100,100,100];},
    stubAbilityResults(fn){readAbilityCells=fn;},
    stubNoAbilityUpJob(){jobOf=async()=>({job:''});},
+   stubJobCandidate(job){jobOf=async()=>({job,candidate:true,raw:'partial'});},
     stubAttributeIcon(fn){dataAttributeByIcon=fn;},
    stubDataJobHeader(raw){dataJobByIcon=()=>'';textAt=async()=>({text:raw,confidence:99});},
    stubDataJobScores(scores){grayIconVector=()=>new Uint8Array(256);let i=0;byteMse=()=>Number(scores[i++]??99999);},
@@ -1004,4 +1005,32 @@ test('normal attack job conflict is not silently resolved',async()=>{
  ]);
  assert.equal(data.job,'');
  assert(data.warnings.some(note=>note.includes('アカデミーの所属ジョブ')));
+});
+
+test('partial ability-up job OCR is corroborated by the data-screen icon',async()=>{
+ const {h}=setup();h.stubReads();h.stubJobCandidate('オーブストライカー');
+ const data=await h.readImages([
+  {kind:'basic',job:'',exp:100},
+  {kind:'data',academy:'アクアバレルアカデミー',dataJob:'オーブストライカー'}
+ ]);
+ assert.equal(data.job,'オーブストライカー');
+ assert(data.inferenceNotes.some(note=>note.includes('部分読み取りと他の情報')));
+ assert(!data.warnings.some(note=>note.includes('ジョブ名の部分読み取りと他の情報が一致しません')));
+});
+test('partial photo import contracts retain EXP and defer job-dependent basics',()=>{
+ const script=fs.readFileSync(path.join(root,'script.js'),'utf8');
+ const start=script.indexOf('window.__PAWAADO_IMPORT_PHOTO__=data=>{');
+ const end=script.indexOf("document.getElementById('calcBtn')",start);
+ const importer=script.slice(start,end);
+ assert.match(importer,/const detectedAcademyValid=/);
+ assert.match(importer,/if\(validExpCount\)\{/);
+ assert.match(importer,/pendingPhotoBasics=data\.basic\|\|null/);
+ assert.match(importer,/if\(data\.dataScreens>0\)applyRecognizedPhotoAbilities/);
+ assert.doesNotMatch(importer,/if\(!jobsByAcademy\[data\.academy\].*throw/);
+});
+test('missing paired screenshot no longer blocks readable screen import',()=>{
+ const source=fs.readFileSync(path.join(root,'photo_import.js'),'utf8');
+ assert.match(source,/const hasCharacterScreens=hasData\|\|hasAbilityUp/);
+ assert.doesNotMatch(source,/if\(hasAbilityUp&&!hasData\)[\s\S]{0,180}return/);
+ assert.doesNotMatch(source,/if\(hasData&&!hasAbilityUp&&!hasTraining\)[\s\S]{0,180}return/);
 });
