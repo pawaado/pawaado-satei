@@ -537,7 +537,7 @@ test('training patterns and recognized abilities are still applied when characte
  assert(importedTraining);assert.equal(importedTraining.length,2);
  assert(importedAbilities);assert(importedAbilities.specials.includes('物理攻撃○'));
  assert.equal(importedAbilities.supers.find(x=>x.name==='不滅')?.level,2);
- assert.equal(get('photoStatus').textContent,'自動入力しました。');
+ assert.equal(get('photoStatus').textContent,'読み取れた項目を自動入力しました。未読・推定項目を確認してください。');
  assert.equal(get('photoUncertain').hidden,false);
  assert.doesNotMatch(get('photoStatus').textContent,/失敗/);
 });
