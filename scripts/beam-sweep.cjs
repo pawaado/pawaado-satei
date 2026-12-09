@@ -466,7 +466,7 @@ async function main(){
         if(rows[best].result.score-rows[mode].result.score<1e-7)continue;
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,rows[mode].result);
-        const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>({step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],ranks:st.ranks}));
+        const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>{const targetRank=st.ranks?.find(r=>r.key===keys[st.step])||null;const sampler=probe.rescueSampleTrace;return {step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],targetRank,sampler:sampler?{inputStart:sampler.start,inputEnd:sampler.end,stride:sampler.stride,poolSize:sampler.poolSize,sampled:!!targetRank&&sampler.sampledRanks.includes(targetRank.rank),sampledRanks:sampler.sampledRanks}:null};});
         comparisons[mode]={gap:rows[best].result.score-rows[mode].result.score,losses,items:probe.result.items,cost:probe.result.cost};
         console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
       }
