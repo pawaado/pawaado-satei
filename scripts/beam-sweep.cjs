@@ -201,7 +201,14 @@ function mixedProjectedScore(st,exp,actions=null){`);
     if(helperStart<0||a<helperStart||b<0)throw Error('rescue precise helper extraction anchor');
     const helpers=precise.slice(helperStart,a);
     if(!helpers.includes('function forecastResistanceMask(op)'))throw Error('rescue resistance helper missing');
-    const fn=helpers+precise.slice(a,b).replace('function mixedProjectedScore','function experimentalPrecise').replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
+    // The copied evaluator shares the worker's lexical scope. Give its resistance helpers
+    // private names so they cannot redeclare the original resforecast helpers.
+    const fn=(helpers+precise.slice(a,b))
+      .replaceAll('forecastResistanceMeta','experimentalForecastResistanceMeta')
+      .replaceAll('forecastResistanceTypes','experimentalForecastResistanceTypes')
+      .replaceAll('forecastResistanceMask','experimentalForecastResistanceMask')
+      .replace('function mixedProjectedScore','function experimentalPrecise')
+      .replaceAll('experimentalProjectionMemo','experimentalPreciseMemo');
     replace('function mixedPrune(states,limit,exp){','const experimentalPreciseMemo=new Map();\n'+fn+'\nfunction mixedPrune(states,limit,exp){');
     replace('  const out=new Map();\n  for(let i=0;i<arr.length&&out.size<limit;i++){',`  const out=new Map();
   const reserve=Math.min(Math.floor(limit*0.1),${count});
