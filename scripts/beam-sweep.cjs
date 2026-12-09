@@ -81,19 +81,11 @@ function patchWorker(text,mode){
     const prefix=mode.split('-')[0];
     text=patchWorker(text,mode.slice(prefix.length+1));
     if(prefix==='conflict'){
-      replace('function mixedProjectedScore(st,exp,actions=null){',`const forecastConflictCache=new Map();
-function forecastConflictBits(bits){
-  if(bits===0n)return 0n;
-  let mask=forecastConflictCache.get(bits);
-  if(mask===undefined){mask=conflictBitsFor(bits);forecastConflictCache.set(bits,mask);}
-  return mask;
-}
-function mixedProjectedScore(st,exp,actions=null){`);
-      replace('  let bonus=0,used=0;','  let bonus=0,used=0,forecastBits=st.bits||0n;');
-      replace('    for(let i=0;i<5;i++) remain[i]-=op.cost[i];\n    bonus+=Number(op.gain||0);',
-        '    const opBits=op.bits??0n;\n    const blocked=op.conflictBits??conflictBitsFor(opBits);\n    if((blocked&forecastBits)!==0n)continue;\n    for(let i=0;i<5;i++) remain[i]-=op.cost[i];\n    forecastBits|=opBits;\n    bonus+=Number(op.gain||0);');
-    }
-    if(prefix==='wide'){
+      replace('  let bonus=0,used=0,forecastBits=0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();',
+        '  let bonus=0,used=0,forecastBits=st.bits||0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();');
+      replace('    if((bits&forecastBits)!==0n||levels.some(n=>forecastLevels.has(n))||(entry!=null&&forecastEntries.has(entry))||(cat&&forecastCategories.has(cat)))continue;',
+        '    const blocked=op.conflictBits??conflictBitsFor(bits);\\n    if((blocked&forecastBits)!==0n||levels.some(n=>forecastLevels.has(n))||(entry!=null&&forecastEntries.has(entry))||(cat&&forecastCategories.has(cat)))continue;');
+    }    if(prefix==='wide'){
       replace('const selected=actions.slice(0,experimentalBranch(st,exp));','const selected=actions.slice(0,experimentalBranch(st,exp)+3);');
     }
     return text;
