@@ -89,7 +89,9 @@ function forecastConflictBits(bits){
   return mask;
 }
 function mixedProjectedScore(st,exp,actions=null){`);
-      replace('    forecastBits|=bits;','    if((forecastConflictBits(bits)&forecastBits)!==0n)continue;\n    forecastBits|=bits;');
+      replace('  let bonus=0,used=0;','  let bonus=0,used=0,forecastBits=st.bits||0n;');
+      replace('    for(let i=0;i<5;i++) remain[i]-=op.cost[i];\n    bonus+=Number(op.gain||0);',
+        '    const opBits=op.bits??0n;\n    const blocked=op.conflictBits??conflictBitsFor(opBits);\n    if((blocked&forecastBits)!==0n)continue;\n    for(let i=0;i<5;i++) remain[i]-=op.cost[i];\n    forecastBits|=opBits;\n    bonus+=Number(op.gain||0);');
     }
     if(prefix==='wide'){
       replace('const selected=actions.slice(0,experimentalBranch(st,exp));','const selected=actions.slice(0,experimentalBranch(st,exp)+3);');
