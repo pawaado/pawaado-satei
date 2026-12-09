@@ -123,8 +123,14 @@ function mixedProjectedScore(st,exp,actions=null){`);
     // Scope every anchor to mixedProjectedScore. The rescue evaluator deliberately
     // embeds a second copy of this function, so global replace() is ambiguous.
     const fnStart=text.indexOf('function mixedProjectedScore(st,exp,actions=null){');
-    const fnEnd=text.indexOf('\nfunction mixedPrune',fnStart);
-    if(fnStart<0||fnEnd<0)throw Error('resforecast function scope anchor');
+    const pruneEnd=text.indexOf('\nfunction mixedPrune',fnStart);
+    // Rescue modes splice a second forecast evaluator before mixedPrune. Keep
+    // the resistance patch scoped to the original evaluator, not that helper.
+    const nestedForecast=text.indexOf('const forecastResistanceMeta=new WeakMap();',fnStart+1);
+    const fnEnd=nestedForecast>=0&&nestedForecast<pruneEnd
+      ? text.lastIndexOf('\n',nestedForecast)
+      : pruneEnd;
+    if(fnStart<0||pruneEnd<0||fnEnd<0)throw Error('resforecast function scope anchor');
     let fnBody=text.slice(fnStart,fnEnd);
     const replaceScoped=(pattern,makeReplacement,label)=>{
       const matches=[...fnBody.matchAll(pattern)];
@@ -144,8 +150,8 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const initMatches=[...fnBody.matchAll(initPattern)];
     if(initMatches.length!==1){
       const diagnostic=initMatches.map(m=>{
-        const line=fnBody.lastIndexOf('\\n',m.index)+1;
-        const lineNo=fnBody.slice(0,line).split('\\n').length;
+        const line=fnBody.lastIndexOf('\n',m.index)+1;
+        const lineNo=fnBody.slice(0,line).split('\n').length;
         return {offset:m.index,line:lineNo,context:fnBody.slice(Math.max(0,m.index-180),Math.min(fnBody.length,m.index+m[0].length+180))};
       });
       throw Error('resforecast initialization declaration count: '+JSON.stringify({count:initMatches.length,matches:diagnostic}));
