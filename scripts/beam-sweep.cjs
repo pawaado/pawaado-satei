@@ -216,8 +216,9 @@ function mixedProjectedScore(st,exp,actions=null){`);
   const pool=arr.slice(start,end);
   // Sample across the entire boundary band, not just immediately below cutoff.
   const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
-  const sampled=pool.filter((_,i)=>i%stride===0).map(st=>({st,value:experimentalPrecise(st,exp)}));
+  const sampled=pool.map((st,i)=>({st,rank:start+i+1,value:experimentalPrecise(st,exp)})).filter((_,i)=>i%stride===0);
   sampled.sort((a,b)=>b.value-a.value);
+  globalThis.__beamRescueSampleTrace={limit,start,end,stride,poolSize:pool.length,sampleCount:sampled.length,sampledRanks:sampled.map(x=>x.rank)};
   for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
   for(const {st} of sampled){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
@@ -443,7 +444,7 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   const result=JSON.parse(JSON.stringify(response.result));
   assert(result.cost.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=scenario.exp[i]),'experience budget');
   assert(Number.isFinite(result.score));
-  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result,trace:traceTarget===null?null:JSON.parse(JSON.stringify({stages:c.__beamTrace,path:c.__beamBestPath}))};
+  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result,trace:traceTarget===null?null:JSON.parse(JSON.stringify({stages:c.__beamTrace,path:c.__beamBestPath})),rescueSampleTrace:c.__beamRescueSampleTrace?JSON.parse(JSON.stringify(c.__beamRescueSampleTrace)):null};
 }
 const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
 async function main(){
@@ -455,7 +456,7 @@ async function main(){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both];
       const rows={};
-      for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost}));}
+      for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
       const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
       const reference=await run('',s,best,[]);
       assert.deepEqual(reference.result,rows[best].result);
