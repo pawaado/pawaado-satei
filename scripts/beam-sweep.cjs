@@ -218,7 +218,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
   const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
   const sampled=pool.map((st,i)=>({st,rank:start+i+1,value:experimentalPrecise(st,exp)})).filter((_,i)=>i%stride===0);
   sampled.sort((a,b)=>b.value-a.value);
-  globalThis.__beamRescueSampleTrace={limit,start,end,stride,poolSize:pool.length,sampleCount:sampled.length,sampledRanks:sampled.map(x=>x.rank)};
+  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,poolSize:pool.length,sampleCount:sampled.length,sampledRanks:sampled.map(x=>x.rank)});
   for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
   for(const {st} of sampled){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
@@ -406,12 +406,12 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   c.self=c;c.window=c;
   vm.createContext(c);
   c.importScripts=(...urls)=>urls.forEach(url=>vm.runInContext(read(url.replace(/^\.\//,'').split('?')[0]),c,{filename:url}));
-  if(traceTarget!==null){c.__beamTraceTarget=traceTarget;c.__beamTrace=[];}
+  if(traceTarget!==null){c.__beamTraceTarget=traceTarget;c.__beamTrace=[];c.__beamRescueSampleTraces=[];}
   c.fetch=async()=>({ok:true,text:async()=>{
     let worker=patchWorker(source(ref,'pawaado_worker.js'),mode);
     if(traceTarget!==null){
       const anchor="    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;";
-      const before="    globalThis.__beamLastRanks=[];const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
+      const before="    globalThis.__beamLastRanks=[];globalThis.__beamRescueTraceStep=step+1;const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
       const after="\n    __beamTrace.push({step:step+1,generated:next.size,retained:states.size,targetGenerated:traceBefore,targetRetained:__beamTraceTarget.map(k=>states.has(k)),ranks:globalThis.__beamLastRanks});";
       // Capture ranks immediately after mixedPrune's projection sort. Use a stable
       // structural anchor instead of comparator whitespace, which changed in this worker revision.
@@ -444,7 +444,7 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   const result=JSON.parse(JSON.stringify(response.result));
   assert(result.cost.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=scenario.exp[i]),'experience budget');
   assert(Number.isFinite(result.score));
-  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result,trace:traceTarget===null?null:JSON.parse(JSON.stringify({stages:c.__beamTrace,path:c.__beamBestPath})),rescueSampleTrace:c.__beamRescueSampleTrace?JSON.parse(JSON.stringify(c.__beamRescueSampleTrace)):null};
+  return {ms:Math.round(elapsed),startupMs:Math.round(initialized-start),result,trace:traceTarget===null?null:JSON.parse(JSON.stringify({stages:c.__beamTrace,path:c.__beamBestPath})),rescueSampleTraces:c.__beamRescueSampleTraces?JSON.parse(JSON.stringify(c.__beamRescueSampleTraces)):[]};
 }
 const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
 async function main(){
@@ -466,7 +466,7 @@ async function main(){
         if(rows[best].result.score-rows[mode].result.score<1e-7)continue;
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,rows[mode].result);
-        const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>{const targetRank=st.ranks?.find(r=>r.key===keys[st.step])||null;const sampler=probe.rescueSampleTrace;return {step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],targetRank,sampler:sampler?{inputStart:sampler.start,inputEnd:sampler.end,stride:sampler.stride,poolSize:sampler.poolSize,sampled:!!targetRank&&sampler.sampledRanks.includes(targetRank.rank),sampledRanks:sampler.sampledRanks}:null};});
+        const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>{const targetRank=st.ranks?.find(r=>r.key===keys[st.step])||null;const sampler=probe.rescueSampleTraces.find(x=>x.step===st.step)||null;return {step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],targetRank,sampler:sampler?{inputStart:sampler.start,inputEnd:sampler.end,stride:sampler.stride,poolSize:sampler.poolSize,sampleCount:sampler.sampleCount,sampled:!!targetRank&&sampler.sampledRanks.includes(targetRank.rank),sampledRanks:sampler.sampledRanks}:null};});
         comparisons[mode]={gap:rows[best].result.score-rows[mode].result.score,losses,items:probe.result.items,cost:probe.result.cost};
         console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
       }
