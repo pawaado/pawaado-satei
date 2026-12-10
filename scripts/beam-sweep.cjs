@@ -77,7 +77,7 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
-  if(mode.startsWith('phase4-')){
+  if(mode.startsWith('phase4-')||mode.startsWith('phase5-')){
     const count=Number(mode.split('-').at(-1));
     text=patchWorker(text,mode.slice(7));
     replace(`  const reserve=Math.min(Math.floor(limit*0.1),${count});
@@ -97,7 +97,7 @@ function patchWorker(text,mode){
   // Four deterministic phase offsets cover more ranks, including the >7600 tail,
   // while retaining the same 100 rescue slots and the same 3800-state beam.
   const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
-  const phaseOffsets=[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)];
+  const phaseOffsets=mode.startsWith('phase5-')?[0,Math.ceil(stride/5),Math.round(2*stride/5),Math.round(3*stride/5),Math.round(4*stride/5)]:[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)];
   const sampledByKey=new Map();
   for(const offset of phaseOffsets){
     for(let i=offset;i<pool.length;i+=stride){
@@ -490,7 +490,7 @@ async function main(){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const phaseBoth='phase4-resforecast-singlehp-'+G;
-      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth];
+      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth,'conflict-phase5-resforecast-singlehp-'+G];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
       const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
@@ -499,7 +499,7 @@ async function main(){
       assert.deepEqual(reference.result,rows.fixed7600.result,'fixed7600 reference replay changed result');
       const keys=reference.trace.path.map(st=>st.key);
       const comparisons={};
-      for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-'))){
+      for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-')||m.startsWith('conflict-phase5-'))){
         const gap=rows.fixed7600.result.score-rows[mode].result.score;
         if(gap<1e-7)continue;
         const probe=await run('',s,mode,keys);
