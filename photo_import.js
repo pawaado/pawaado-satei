@@ -3,7 +3,7 @@
   'use strict';
   const D=window.PAWAADO_DATA;
   const SKILL_DEFS=(D.skillRankings?.skills||[]).filter(skill=>['必殺技','アクションスキル'].includes(skill.category));
-  const PHOTO_IMPORT_BUILD='20261209-job-evidence-priority-2';
+  const PHOTO_IMPORT_BUILD='20261211-navy-normal-attack-academy-inference';
   window.__PAWAADO_PHOTO_IMPORT_BUILD__=PHOTO_IMPORT_BUILD;
   const BASICS=['生命力','パワー','魔力','器用さ','耐久力','精神力'];
   const EXPS=['筋力','敏捷','技術','知力','精神'];
@@ -2108,7 +2108,7 @@
   }
 
   async function readAbilityCells(image,index,knownJob=''){
-    const result={specials:[],skills:[],supers:[],warnings:[],attributeHints:[],dualAttackLevel:null,dualAttackSeen:false,normalAttackJob:'',explicitPairMarks:{},explicitPairConfidence:{}};
+    const result={specials:[],skills:[],supers:[],warnings:[],attributeHints:[],dualAttackLevel:null,dualAttackSeen:false,normalAttackJob:'',normalAttackBoxSeen:false,explicitPairMarks:{},explicitPairConfidence:{}};
     // 同じ能力の○/◎が画面に直接表示されている場合、その記号を最終的な正本にする。
     // 超特殊能力の下位補完やOCR推測が、明示された○を◎へ上書きしないための記録。
     const explicitPairMarks=new Map();
@@ -2116,7 +2116,14 @@
     if(!cells.length&&abilityRegionHasColorSignal(image))result.warnings.push(`${index}枚目：特殊能力の枠を読み取れませんでした。下の特殊能力の取得状態を確認してください。`);
     const missed=[],candidates=[];
     for(const cell of cells){
-      // 双剣士の専用通常攻撃だけをジョブ非依存の画像マスクで判定する。
+      // 特殊能力欄の左上に固定配置される紺色セルを検出する。
+      // ジョブ名・通常攻撃の文字が読めなくても、色と位置で通常攻撃の存在を確定する。
+      const navyNormalAttackBox=isOrbNormalAttackBoxByColor(image,cell);
+      if(navyNormalAttackBox){
+        result.normalAttackBoxSeen=true;
+        result.dualAttackSeen=true;
+      }
+      // 双剣士の専用通常攻撃は、文字形状テンプレートでも独立して判定する。
       const normalAttackJob=normalAttackJobByImage(image,cell);
       if(normalAttackJob){
         result.normalAttackJob=normalAttackJob;
@@ -2124,6 +2131,13 @@
         let level=levelByImage(image,cell,6);
         if(level!=null)result.dualAttackLevel=Math.max(result.dualAttackLevel||0,level);
         if(window.__PHOTO_DEBUG__)console.log(index,cell.row,cell.col,'[normal-attack-image] '+normalAttackJob,level==null?'Lv?':'Lv'+level);
+        continue;
+      }
+      // 紺色セルを通常攻撃として確定したら、OCRで特殊能力に誤分類しない。
+      if(navyNormalAttackBox){
+        let level=levelByImage(image,cell,6);
+        if(level!=null)result.dualAttackLevel=Math.max(result.dualAttackLevel||0,level);
+        if(window.__PHOTO_DEBUG__)console.log(index,cell.row,cell.col,'[navy-normal-attack-box]',level==null?'Lv?':'Lv'+level);
         continue;
       }
       // まず画像の形を照合し、誤読しやすい能力だけOCRより優先する。
@@ -2812,6 +2826,14 @@
         if(result.dualAttackSeen)out.dualAttackSeen=true;
         if(result.dualAttackLevel!=null)out.dualAttackLevel=Math.max(out.dualAttackLevel||0,result.dualAttackLevel);
         if(result.normalAttackJob)normalAttackJobs.add(result.normalAttackJob);
+        if(result.normalAttackBoxSeen){
+          const academyNormalAttackJob={
+            'アクアバレルアカデミー':'オーブストライカー',
+            'カジナイトアカデミー':'オーブストライカー',
+            'ブートレインアカデミー':'双剣士'
+          }[out.academy];
+          if(academyNormalAttackJob)normalAttackJobs.add(academyNormalAttackJob);
+        }
         out.warnings.push(...result.warnings);
       }else{
         // 既知の「能力アップ・基本能力」タブは訓練として判定しない。
