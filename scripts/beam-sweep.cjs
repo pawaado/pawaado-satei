@@ -78,6 +78,7 @@ for(let i=0;i<6;i++){
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
   if(mode.startsWith('phase4-')){
+    const count=Number(mode.split('-').at(-1));
     text=patchWorker(text,mode.slice(7));
     replace(`  const reserve=Math.min(Math.floor(limit*0.1),${count});
   const start=Math.max(0,limit-reserve),end=Math.min(arr.length,limit*2);
