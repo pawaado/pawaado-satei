@@ -77,6 +77,40 @@ for(let i=0;i<6;i++){
 }
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
+  if(mode.startsWith('phase4-')){
+    text=patchWorker(text,mode.slice(7));
+    replace(`  const reserve=Math.min(Math.floor(limit*0.1),${count});
+  const start=Math.max(0,limit-reserve),end=Math.min(arr.length,limit*2);
+  const pool=arr.slice(start,end);
+  // Sample across the entire boundary band, not just immediately below cutoff.
+  const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
+  const sampled=pool.map((st,i)=>({st,rank:start+i+1,value:experimentalPrecise(st,exp)})).filter((_,i)=>i%stride===0);
+  sampled.sort((a,b)=>b.value-a.value);
+  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,poolSize:pool.length,sampleCount:sampled.length,sampledRanks:sampled.map(x=>x.rank)});
+  for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
+  for(const {st} of sampled){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
+  for(let i=0;i<arr.length&&out.size<limit;i++){`,
+    `  const reserve=Math.min(Math.floor(limit*0.1),${count});
+  const start=Math.max(0,limit-reserve),end=Math.min(arr.length,limit*4);
+  const pool=arr.slice(start,end);
+  // Four deterministic phase offsets cover more ranks, including the >7600 tail,
+  // while retaining the same 100 rescue slots and the same 3800-state beam.
+  const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
+  const phaseOffsets=[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)];
+  const sampledByKey=new Map();
+  for(const offset of phaseOffsets){
+    for(let i=offset;i<pool.length;i+=stride){
+      const st=pool[i],key=mixedStateKey(st);
+      if(!sampledByKey.has(key))sampledByKey.set(key,{st,rank:start+i+1,value:experimentalPrecise(st,exp)});
+    }
+  }
+  const sampled=[...sampledByKey.values()].sort((a,b)=>b.value-a.value||a.rank-b.rank);
+  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,sampledRanks:sampled.map(x=>x.rank)});
+  for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
+  for(const {st} of sampled){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
+  for(let i=0;i<arr.length&&out.size<limit;i++){`);
+    return text;
+  }
   if(mode.startsWith('conflict-')||mode.startsWith('wide-')){
     const prefix=mode.split('-')[0];
     text=patchWorker(text,mode.slice(prefix.length+1));
@@ -454,7 +488,7 @@ async function main(){
   for(const s of selected){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
-      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both];
+      const phaseBoth='phase4-resforecast-singlehp-'+G;\n      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
       const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
