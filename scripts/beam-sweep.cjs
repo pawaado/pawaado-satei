@@ -458,19 +458,22 @@ async function main(){
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
       const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
-      const reference=await run('',s,best,[]);
-      assert.deepEqual(reference.result,rows[best].result);
+      // Cause analysis must replay the fixed7600 incumbent, never the winning experimental mode.
+      const reference=await run('',s,'fixed7600',[]);
+      assert.deepEqual(reference.result,rows.fixed7600.result,'fixed7600 reference replay changed result');
       const keys=reference.trace.path.map(st=>st.key);
       const comparisons={};
       for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-'))){
-        if(rows[best].result.score-rows[mode].result.score<1e-7)continue;
+        const gap=rows.fixed7600.result.score-rows[mode].result.score;
+        if(gap<1e-7)continue;
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,rows[mode].result);
         const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>{const targetRank=st.ranks?.find(r=>r.key===keys[st.step])||null;const sampler=probe.rescueSampleTraces.find(x=>x.step===st.step)||null;return {step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],targetRank,sampler:sampler?{inputStart:sampler.start,inputEnd:sampler.end,stride:sampler.stride,poolSize:sampler.poolSize,sampleCount:sampler.sampleCount,sampled:!!targetRank&&sampler.sampledRanks.includes(targetRank.rank),sampledRanks:sampler.sampledRanks}:null};});
-        comparisons[mode]={gap:rows[best].result.score-rows[mode].result.score,losses,items:probe.result.items,cost:probe.result.cost};
-        console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
+        comparisons[mode]={gap,losses,items:probe.result.items,cost:probe.result.cost};
+        console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,referenceMode:'fixed7600',best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
       }
-      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify({rows,best,reference,comparisons},null,2));
+      const winnerReference=best==='fixed7600'?reference:await run('',s,best,[]);
+      fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify({rows,best,referenceMode:'fixed7600',reference,winnerReference,comparisons},null,2));
       return;
     }
     if(process.env.BEAM_GAP){
