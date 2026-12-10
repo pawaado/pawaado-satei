@@ -489,7 +489,8 @@ async function main(){
   for(const s of selected){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
-      const phaseBoth='phase4-resforecast-singlehp-'+G;\n      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth];
+      const phaseBoth='phase4-resforecast-singlehp-'+G;
+      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
       const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
