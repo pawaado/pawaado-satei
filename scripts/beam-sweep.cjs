@@ -97,7 +97,7 @@ function patchWorker(text,mode){
   // Four deterministic phase offsets cover more ranks, including the >7600 tail,
   // while retaining the same 100 rescue slots and the same 3800-state beam.
   const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
-  const phaseOffsets='+ (mode.startsWith('phase5-') ? '[0,Math.ceil(stride/5),Math.round(2*stride/5),Math.round(3*stride/5),Math.round(4*stride/5)]' : '[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)]') + ';
+  const phaseOffsets=${mode.startsWith('phase5-') ? '[0,Math.ceil(stride/5),Math.round(2*stride/5),Math.round(3*stride/5),Math.round(4*stride/5)]' : '[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)]'};
   const sampledByKey=new Map();
   for(const offset of phaseOffsets){
     for(let i=offset;i<pool.length;i+=stride){
