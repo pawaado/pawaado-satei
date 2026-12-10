@@ -108,7 +108,7 @@ function patchWorker(text,mode){
   const sampled=[...sampledByKey.values()].sort((a,b)=>b.value-a.value||a.rank-b.rank);
   const rescueSlots=Math.max(0,limit-start);
   let selectedRescue=sampled;
-  if(mode.startsWith('phase5d-')){
+  if(${mode.startsWith('phase5d-')}){
     const scoreSlots=Math.ceil(rescueSlots/2);
     selectedRescue=sampled.slice(0,scoreSlots);
     const signature=st=>[String(st.bits||0n),String(st.candidateBits||0n),Object.entries(st.candidateLevels||{}).sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>k+':'+v).join(','),(st.cost||[]).map(v=>Math.floor(v/100)).join(',')].join('|');
