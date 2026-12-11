@@ -484,7 +484,7 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   vm.runInContext(source(ref,'pawaado_worker_resistance.js'),c);
   await new Promise(resolve=>setImmediate(resolve));
   const initialized=performance.now();
-  if(response?.type==='error')throw Error(response.message);
+  if(response?.type==='error'){const detail=[response.name||'WorkerError',response.message||'unknown worker error',response.stack||'stack unavailable'].join('\\n');throw Error('mode='+mode+'\\n'+detail);}
   const payload={academy:scenario.academy,job:scenario.job,attribute:scenario.attribute,
     exp:scenario.exp,basicValues:Object.fromEntries(names.map((name,i)=>[name,scenario.values[i]])),
     basicOwned:scenario.basicOwned||{},basicHints:scenario.basicHints||{},specialState:scenario.specialState||[],selectedSupers:scenario.selectedSupers||[],
