@@ -61,10 +61,11 @@ test('unacquired skills UI is directly above the custom constraints section',()=
  const script=read('script.js');
  assert(script.includes('initSkillCandidates(); initCustomConditions()'));
  assert(script.includes('candidateSkills:candidateChoiceList()'));
- assert(script.includes("const candidateCategoryOrder=['必殺技','アクションスキル','超特殊能力']"));
+ assert(script.includes("const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力']"));
  assert(script.includes("candidateKanaCollator.compare(ka,kb)"));
  assert(script.includes("return skill.name+' Lv.'+level+(level<max?'以降':'')"));
- assert(script.includes("return skill.kind!=='汎用'||skill.levels.length>1"));
+ assert(script.includes('if(skill.noAbilityLevel===true)return false'));
+  assert(script.includes("return skill.kind!=='汎用'||skill.levels.length>1"));
  assert(script.includes("const entries=[...candidateSkills.values(),null]"));
  assert(script.includes('data-candidate-remove'));
  assert(script.includes("const preferred=skill.kind==='汎用'?0:1"));
@@ -99,6 +100,31 @@ test('onward choices explore every level from selected minimum and charge only u
  assert(script.includes('candidateOptionLabel(item.skill,lv.lv)'));
  assert(script.includes('if(!candidateHasLevels(skill))return skill.name'));
 });
+
+test('party skill is available to every job and attribute with one fixed cost and no ability-level requirement',()=>{
+ const c=worker(),def=c.PAWAADO_DATA.skillRankings.skills.find(x=>x.name==='強烈な叩きつけ');
+ assert(def,'party skill master entry');
+ assert.equal(def.noAbilityLevel,true);
+ assert.equal(def.attribute,null);
+ assert.equal(def.levels.length,1);
+ assert.equal(def.levels[0].condition,'');
+ assert.deepEqual(Array.from(c.workerCandidateCost(def,1,1)),[130,130,260,130,0]);
+ for(const job of ['剣士','弓使い','重戦士','魔法使い','僧侶','魔闘士','双剣士']){
+  assert.equal(c.PAWAADO_DATA.skillJobEligible(def,job),true,job);
+  assert.deepEqual(Array.from(c.PAWAADO_DATA.skillJobScore(def,def.levels[0],job)),[600,600],job);
+  for(const attribute of ['火属性','風属性','水属性']){
+   const found=actions(c,payload(c,job,attribute,[{name:'強烈な叩きつけ',level:1,minLevel:1,hint:1}]));
+   assert.equal(found.length,1,job+' '+attribute);
+   assert.equal(found[0].score,600);
+   assert.deepEqual(Array.from(found[0].cost),[130,130,260,130,0]);
+   assert.deepEqual(Object.keys(found[0].requiredLevels),[]);
+  }
+ }
+ const script=read('script.js');
+ assert(script.includes("const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力']"));
+ assert(script.includes('if(skill.noAbilityLevel===true)return false'));
+});
+
 test('fire swordsman can select the verified Wind Protection and Magic Modification supers',()=>{
  const c=worker(),skills=c.PAWAADO_DATA.skillRankings.skills;
  const wind=skills.find(x=>x.name==='ウィンドプロテクション');
