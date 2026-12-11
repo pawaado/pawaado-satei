@@ -1,4 +1,4 @@
-/* 査定効率ランキング：スキル系6系統／Lv.別・Lv.累計。ゲームデータ正本 data.js を直接参照。 */
+/* 査定効率ランキング：必殺技等4分類／6ジョブ系統／Lv.別・Lv.累計。ゲームデータ正本 data.js を直接参照。 */
 (()=>{
   'use strict';
   const dataset=window.PAWAADO_DATA?.skillRankings;
@@ -71,7 +71,7 @@
     const canRank=exp>0&&typeof score==='number'&&Number.isFinite(score);
     const phase=skill.category==='パーティスキル'?'party':'single'+l.lv;
     const detail=skill.category==='超特殊能力'?Object.entries(l.effect||{}).map(([name,value])=>name+' '+(typeof value==='number'&&value>0?'+':'')+value+(typeof value==='number'?'%':'')).join('、'):'';
-    return {name:skill.name,kind:skill.kind,hasAbilityLevels:skill.levels.length>1,category:skill.category,job,attribute:skill.attribute,
+    return {name:skill.name,kind:skill.kind,hasAbilityLevels:skill.levels.length>1,noAbilityLevel:Boolean(skill.noAbilityLevel),category:skill.category,job,attribute:skill.attribute,
       phase,label:skill.category==='パーティスキル'?'':(levelLabels[phase]||'Lv.'+l.lv),exp,cost,score:canRank?score:null,rawScore:score,eff:canRank?score/exp:null,
       conditions:skill.category==='パーティスキル'?'':'Lv.'+l.lv+(l.condition?': '+l.condition:''),detail,hp,resistance:Boolean(skill.resistance),
       tip:normalized.tip,sourceTip:l.tip,verifiedCost:normalized.verified,
