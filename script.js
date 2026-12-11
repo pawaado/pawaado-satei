@@ -72,11 +72,14 @@ function candidateRuleOptions(){
     const skill=skillByName.get(row.name);
     if(!skill)return [];
     const max=Number(skill.levels[skill.levels.length-1]?.lv||1);
-    const range=candidateHasLevels(skill)&&Number(row.level)<max;
+    // パーティスキルは能力Lvを持たないため、未取得候補に登録された1件を
+    // こだわり条件でもそのまま選択できる（取得する固定）。
+    const partySkill=skill.category==='パーティスキル';
+    const range=!partySkill&&candidateHasLevels(skill)&&Number(row.level)<max;
     const levels=range?skill.levels.filter(l=>Number(l.lv)>=Number(row.level)):[{lv:row.level}];
     return levels.filter(l=>candidateLevelCosts(skill,Number(l.lv),row.hint))
       .map(l=>({key:candidateRuleKey(row.name,l.lv),name:row.name,level:Number(l.lv),
-        range,label:range?row.name+' Lv.'+l.lv:candidateOptionLabel(skill,row.level)}));
+        range,label:partySkill?row.name:(range?row.name+' Lv.'+l.lv:candidateOptionLabel(skill,row.level))}));
   });
 }
 // 取得する上位Lv.に含まれる下位Lv.、取得しない下位Lv.が妨げる上位Lv.を候補に出さない。
