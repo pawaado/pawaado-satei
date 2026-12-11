@@ -35,6 +35,13 @@ const dataContext={window:{}};new vm.Script(sources['data.js'],{filename:'data.j
 new vm.Script(sources['skill_master.js'],{filename:'skill_master.js'}).runInNewContext(dataContext);
 assert(!fs.existsSync('skill_rankings_data.js'),'unused ranking snapshot should not exist');
 const data=dataContext.window.PAWAADO_DATA,resistanceRules=data.resistanceRules;
+const partySkill=data.skillRankings.skills.find(skill=>skill.name==='強烈な叩きつけ');
+assert(partySkill&&partySkill.category==='パーティスキル','skill_master.js: 強烈な叩きつけ party skill missing');
+assert.equal(partySkill.levels.length,1,'party skill must not have ability levels');
+assert.equal(partySkill.levels[0].condition,'','party skill must not have an acquisition condition');
+assert.deepEqual(Array.from(partySkill.levels[0].cost),[130,130,260,130,0],'party skill costs must match the observed image');
+assert(sources['script.js'].includes("const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力']"),'script.js: party skill category order missing');
+assert(sources['skill_rankings.css'].includes('.skill-category-party'),'skill_rankings.css: party skill color missing');
 assert(!Object.prototype.hasOwnProperty.call(data,'attributes'),'data.js: abandoned attribute selector data returned');
 assert(sources['index.html'].includes('id="attribute"'),'index.html: attribute selector missing');
 assert(sources['index.html'].indexOf('id="skillCandidatesCard"')>0&&
@@ -83,9 +90,9 @@ assert(sources['photo_import.js'].includes('s.level=null;'),'photo_import.js: co
 assert(sources['script.js'].includes("raw==='〜攻撃'||raw==='～攻撃'")&&sources['script.js'].includes("attribute.value.slice(0,1)+'攻撃'"),'script.js: generic elemental attack must be displayed as selected attribute');
 const basicRankingNote=sources['rankings.html'].split('<section class="notes">')[1]?.split('</section>')[0]||'';
 assert(!basicRankingNote.includes('コツLv0で比較しています'),'rankings.html: removed generic hint note must not return to basic ranking');
-assert(sources['rankings.html'].includes('汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。'),'rankings.html: skill ranking hint bases must appear in the notes');
+assert(sources['rankings.html'].includes('汎用の必殺技・アクションスキルはコツなし、パーティスキル・固有技・超特殊能力はコツLv.1で計算しています。'),'rankings.html: skill ranking hint bases must appear in the notes');
 assert(!sources['rankings.html'].includes('換算した参考値です'),'rankings.html: obsolete estimated skill experience note must be removed');
-assert(sources['skill_rankings.js'].includes("skill.category==='超特殊能力'||skill.kind==='固有'?1:0"),'skill_rankings.js: unique finishers/actions must use observed tip Lv1 cost');
+assert(sources['skill_rankings.js'].includes("skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0"),'skill_rankings.js: unique finishers/actions must use observed tip Lv1 cost');
 assert(sources['skill_rankings.js'].includes('function rankingCost('),'skill_rankings.js: source costs must be used directly');
 assert(!sources['skill_rankings.js'].includes('costRatioByTip'),'skill_rankings.js: reverse cost estimation must not return');
 assert(!sources['rankings.html'].includes('～攻撃は火攻撃、風攻撃、水攻撃のいずれかを指します。'),'rankings.html: generic elemental attack note must be removed');

@@ -20,6 +20,7 @@ function load(){
   };
   const modeButtons=['basic','skills'].map(rankingMode=>makeButton({rankingMode}));
   const jobButtons=groups.map(skillJob=>makeButton({skillJob}));
+  const levelButtons=['single','total'].map(levelMode=>makeButton({levelMode}));
   const context={
     location:{search:'?mode=skills'},
     URLSearchParams,
@@ -27,7 +28,7 @@ function load(){
     document:{
       getElementById:id=>elements[id],
       querySelectorAll:selector=>selector==='[data-ranking-mode]'?modeButtons:
-        selector==='[data-skill-job]'?jobButtons:[]
+        selector==='[data-skill-job]'?jobButtons:selector==='[data-skill-level-mode]'?levelButtons:[]
     }
   };
   context.window=context;
@@ -35,7 +36,7 @@ function load(){
   vm.runInContext(file('data.js'),context,{filename:'data.js'});
   vm.runInContext(file('skill_master.js'),context,{filename:'skill_master.js'});
   vm.runInContext(file('skill_rankings.js').replace(/\}\)\(\);\s*$/, 'window.hpAudit={referenceHp,asRow,asTotalRow,asLowerIncludedRow};})();'),context,{filename:'skill_rankings.js'});
-  return {context,elements,jobButtons,modeButtons};
+  return {context,elements,jobButtons,modeButtons,levelButtons};
 }
 function leader(html){
   return html.match(/<span class="skill-rank-index">1<\/span>[\s\S]*?<span class="skill-row-title"[^>]*>([^<]+)/)?.[1];
@@ -67,6 +68,22 @@ test('all six skill groups render rankings from the master',()=>{
     assert(leader(rendered),button.dataset.skillJob);
   }
 });
+test('party skill has no visible ability level and is ranked once in both views for every job family',()=>{
+ const {context,elements,jobButtons,levelButtons}=load();
+ const skill=context.PAWAADO_DATA.skillRankings.skills.find(x=>x.name==='強烈な叩きつけ');
+ assert(skill,'party skill is registered');assert.equal(skill.category,'パーティスキル');assert.equal(skill.levels.length,1);
+ assert.equal(skill.levels[0].condition,'');assert.equal(skill.attribute,null);
+ assert.deepEqual(Array.from(skill.levels[0].cost),[130,130,260,130,0]);assert.equal(skill.levels[0].tip,1);
+ assert.deepEqual(Array.from(skill.levels[0].scores['弓使い']),[600,600]);
+ for(const button of jobButtons){button.click();const row=rowForSkill(elements.skillRankingRoot.innerHTML,'強烈な叩きつけ',1);
+  assert(row,button.dataset.skillJob+' party skill row exists');assert(row.includes('<td class="skill-rank-score">600</td>'));
+  assert(row.includes('<td class="skill-rank-exp">650</td>'));assert(row.includes('<td class="skill-rank-eff">0.923</td>'));
+  assert(!row.includes('class="skill-level"'),'party skill has no ability-level label');}
+ levelButtons[1].click();jobButtons[2].click();const total=rowForSkill(elements.skillRankingRoot.innerHTML,'強烈な叩きつけ',1);
+ assert(total.includes('<td class="skill-rank-score">600</td>'));assert(total.includes('<td class="skill-rank-exp">650</td>'));
+ assert(!total.includes('class="skill-level"'));
+});
+
 test('changing only a master data score automatically changes ordering and shown score',()=>{
   const {context,elements,jobButtons}=load();
   const before=leader(elements.skillRankingRoot.innerHTML);
@@ -121,7 +138,7 @@ test('uses directly observed tip Lv1 for supers/unique skills and no-tip for eve
  const master=context.PAWAADO_DATA.skillRankings;
  const byCategory={};
  for(const skill of master.skills){
-  const tip=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const tip=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   for(const level of skill.levels){
    byCategory[skill.category]??={same:0,converted:0};
    byCategory[skill.category][level.tip===tip?'same':'converted']++;
@@ -143,7 +160,7 @@ test('uses directly observed tip Lv1 for supers/unique skills and no-tip for eve
    for(const lv of skill.levels){
     const row=rowForSkill(html,skill.name,lv.lv);
     if(!row)continue; // unranked or duplicate class rows can still be checked independently
-    const target=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+    const target=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
     const cost=lv.cost.reduce((sum,n)=>sum+Number(n||0),0);
     assert(row.includes('<td class="skill-rank-exp">'+cost+'</td>'),skill.name+' Lv'+lv.lv+' / '+button.dataset.skillJob);
     assert(!row.includes('（ランキング比較条件）'),'hint basis belongs in the shared ranking notes, not every row');
@@ -187,14 +204,14 @@ test('unique finishers, generic actions and all supers use exact costs and the n
   assert(!row.includes('参考')&&!row.includes('未確認'),skill.name+' Lv'+level+' must use exact experience');
  }
  const notes=file('rankings.html');
- assert(notes.includes('汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。'));
+ assert(notes.includes('汎用の必殺技・アクションスキルはコツなし、パーティスキル・固有技・超特殊能力はコツLv.1で計算しています。'));
  assert(!notes.includes('換算した参考値です'));
 });
 
 test('no registered skill costs require a reverse estimate',()=>{
  const {context}=load();
  const unknown=context.PAWAADO_DATA.skillRankings.skills.flatMap(skill=>{
-  const target=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const target=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   return skill.levels.filter(level=>level.tip!==target).map(level=>skill.name+' Lv'+level.lv);
  }).sort();
  assert.deepEqual(Array.from(unknown),[]);
