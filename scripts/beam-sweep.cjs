@@ -453,6 +453,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
   return text;
 }
 async function run(ref,scenario,mode='baseline',traceTarget=null){
+  let generatedWorker='';
   const c={console,setTimeout,clearTimeout};
   c.self=c;c.window=c;
   vm.createContext(c);
@@ -460,6 +461,7 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   if(traceTarget!==null){c.__beamTraceTarget=traceTarget;c.__beamTrace=[];c.__beamRescueSampleTraces=[];}
   c.fetch=async()=>({ok:true,text:async()=>{
     let worker=patchWorker(source(ref,'pawaado_worker.js'),mode);
+    generatedWorker=worker;
     if(traceTarget!==null){
       const anchor="    states=next.size>stateLimit?mixedPrune(next,stateLimit,exp):next;";
       const before="    globalThis.__beamLastRanks=[];globalThis.__beamRescueTraceStep=step+1;const traceBefore=__beamTraceTarget.map(k=>next.has(k));\n";
@@ -492,6 +494,13 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
   await c.onmessage({data:{type:'calculate',payload}});
   const elapsed=performance.now()-initialized;
   if(response?.type!=='result'){
+    // Preserve the exact generated Worker that failed. The workflow already uploads
+    // beam-sweep-result.json with if: always(), so this remains available on failure.
+    fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify({
+      diagnostic:true,caseId:scenario.id,mode,
+      error:{name:response?.name||'WorkerError',message:response?.message||'Worker did not return a result',stack:response?.stack||null},
+      generatedWorker
+    },null,2)+'\\n');
     const detail=[
       'mode='+mode,
       response?.name||'WorkerError',
