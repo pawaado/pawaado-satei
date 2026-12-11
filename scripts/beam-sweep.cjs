@@ -122,11 +122,15 @@ function patchWorker(text,mode){
     const chosen=new Set(selectedRescue.map(x=>x.rank));
     for(const item of sampled){if(selectedRescue.length>=rescueSlots)break;if(!chosen.has(item.rank)){selectedRescue.push(item);chosen.add(item.rank);}}
   }
-  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,selectedCount:selectedRescue.length,selectionMode:${mode.startsWith('phase5d-')?'score-diversity':'score-only'},sampledRanks:sampled.map(x=>x.rank),selectedRanks:selectedRescue.map(x=>x.rank)});
+  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,selectedCount:selectedRescue.length,selectionMode:${JSON.stringify(mode.startsWith('phase5d-')?'score-diversity':'score-only')},sampledRanks:sampled.map(x=>x.rank),selectedRanks:selectedRescue.map(x=>x.rank)});
   for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
   for(const {st} of selectedRescue){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
-    return text;
+    const expectedSelectionMode=mode.startsWith('phase5d-')?'score-diversity':'score-only';
+  if(!text.includes('selectionMode:'+JSON.stringify(expectedSelectionMode)))
+    throw Error('phase rescue selectionMode must be emitted as a string literal');
+  new vm.Script(text,{filename:'phase-rescue-generated-worker.js'});
+  return text;
   }
   if(mode.startsWith('conflict-')||mode.startsWith('wide-')){
     const prefix=mode.split('-')[0];
