@@ -1,5 +1,5 @@
 /*
- * 必殺技・アクションスキル・超特殊能力のデータ正本。
+ * 必殺技・パーティスキル・アクションスキル・超特殊能力のデータ正本。
  * jobs: 取得可能ジョブ / attribute: 属性（nullは全属性）
  * levels[].condition: 修得条件 / levels[].tip: 登録されたコツLv
  * levels[].cost: そのLvの追加経験点 [筋力,敏捷,技術,知力,精神]
@@ -13978,6 +13978,7 @@ window.PAWAADO_DATA.skillRankings = {
       "kind": "パーティ",
       "jobs": ["剣士","弓使い","重戦士","魔法使い","僧侶","魔闘士","双剣士"],
       "attribute": null,
+      "noAbilityLevel": true,
       "levels": [
         {
           "lv": 1,
