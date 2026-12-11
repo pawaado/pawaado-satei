@@ -87,7 +87,7 @@ test('both Orb Striker neutral generic finishers use observed no-tip costs and a
 });
 test('generic finishers with Lv.2 keep both choices in UI and optimizer',()=>{
  const script=read('script.js'),worker=read('pawaado_worker.js');
- assert(script.includes("return skill.kind!=='汎用'||skill.levels.length>1"));
+ assert(script.includes("return skill.category!=='パーティスキル'&&(skill.kind!=='汎用'||skill.levels.length>1)"));
  assert(worker.includes("const max=def.levels.length"));
  assert(!worker.includes("def.kind==='汎用'&&!def.jobs.includes('双剣士')?1"));
  const D=load().PAWAADO_DATA;
@@ -159,6 +159,6 @@ test('Fire Orb and Meteor Power are fire-only, Orb Striker-exclusive Lv.1-2 gene
   assert.equal(skill.levels.reduce((sum,l)=>sum+l.cost.reduce((a,b)=>a+b,0),0),1035);
  }
  const ui=read('script.js'),worker=read('pawaado_worker.js');
- assert(ui.includes("return skill.kind!=='汎用'||skill.levels.length>1"));
+ assert(ui.includes("return skill.category!=='パーティスキル'&&(skill.kind!=='汎用'||skill.levels.length>1)"));
  assert(worker.includes("const max=def.levels.length"));
 });
