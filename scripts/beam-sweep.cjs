@@ -491,7 +491,15 @@ async function run(ref,scenario,mode='baseline',traceTarget=null){
     extraResistances:scenario.extraResistances||[],candidateSkills:scenario.candidateSkills,customConditions:scenario.customConditions||{}};
   await c.onmessage({data:{type:'calculate',payload}});
   const elapsed=performance.now()-initialized;
-  if(response?.type!=='result')throw Error(response?.message||'Worker did not return a result');
+  if(response?.type!=='result'){
+    const detail=[
+      'mode='+mode,
+      response?.name||'WorkerError',
+      response?.message||'Worker did not return a result',
+      response?.stack||'stack unavailable'
+    ].join('\\n');
+    throw Error(detail);
+  }
   const result=JSON.parse(JSON.stringify(response.result));
   assert(result.cost.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=scenario.exp[i]),'experience budget');
   assert(Number.isFinite(result.score));
