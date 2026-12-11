@@ -132,7 +132,7 @@ function candidateChoiceFromValue(value){
 }
 // 汎用技もレベル数が2以上ならLv.別候補を表示する（双剣士・オーブストライカーなど）。
 function candidateHasLevels(skill){
-  if(skill.category==='パーティスキル')return false;
+  if(skill.noAbilityLevel===true)return false;
   return skill.kind!=='汎用'||skill.levels.length>1;
 }
 function candidateOptionLabel(skill,level){
