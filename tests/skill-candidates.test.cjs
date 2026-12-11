@@ -125,6 +125,35 @@ test('party skill is available to every job and attribute with one fixed cost an
  assert(script.includes('if(skill.noAbilityLevel===true)return false'));
 });
 
+test('party skill can be selected as a fixed required or forbidden custom skill condition',()=>{
+ const c=worker(),choice={name:'強烈な叩きつけ',level:1,minLevel:1,hint:1};
+ const required=payload(c,'剣士','火属性',[choice],{
+  skillLevelRules:[{name:'強烈な叩きつけ',level:1,mode:'required'}]
+ });
+ c.__applyWorkerPayload(required);c.__skillCandidateExp=exp;
+ const forced=vm.runInContext(`(()=>{
+  const st=constrainedInitialState(__skillCandidateExp);
+  return {required:workerRequiredSkillLevels,entries:workerSkillCandidates.map(x=>x.name),
+   actions:workerCandidateActions(st,__skillCandidateExp).map(x=>x.name)};
+ })()`,c);
+ assert.deepEqual(Array.from(forced.required,x=>x.name),['強烈な叩きつけ']);
+ assert(forced.entries.includes('強烈な叩きつけ'));
+ assert(forced.actions.includes('強烈な叩きつけ'));
+ const forbidden=payload(c,'剣士','火属性',[choice],{
+  skillLevelRules:[{name:'強烈な叩きつけ',level:1,mode:'forbidden'}]
+ });
+ c.__applyWorkerPayload(forbidden);c.__skillCandidateExp=exp;
+ const excluded=vm.runInContext(`(()=>{
+  const st=constrainedInitialState(__skillCandidateExp);
+  return {entries:workerSkillCandidates.map(x=>x.name),
+   actions:workerCandidateActions(st,__skillCandidateExp).map(x=>x.name)};
+ })()`,c);
+ assert(!excluded.entries.includes('強烈な叩きつけ'));
+ assert(!excluded.actions.includes('強烈な叩きつけ'));
+ const script=read('script.js');
+ assert(script.includes("const partySkill=skill.category==='パーティスキル'"));
+ assert(script.includes("label:partySkill?row.name"));
+});
 test('fire swordsman can select the verified Wind Protection and Magic Modification supers',()=>{
  const c=worker(),skills=c.PAWAADO_DATA.skillRankings.skills;
  const wind=skills.find(x=>x.name==='ウィンドプロテクション');
