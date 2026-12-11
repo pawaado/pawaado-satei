@@ -83,7 +83,7 @@ assert(sources['photo_import.js'].includes('s.level=null;'),'photo_import.js: co
 assert(sources['script.js'].includes("raw==='〜攻撃'||raw==='～攻撃'")&&sources['script.js'].includes("attribute.value.slice(0,1)+'攻撃'"),'script.js: generic elemental attack must be displayed as selected attribute');
 const basicRankingNote=sources['rankings.html'].split('<section class="notes">')[1]?.split('</section>')[0]||'';
 assert(!basicRankingNote.includes('コツLv0で比較しています'),'rankings.html: removed generic hint note must not return to basic ranking');
-assert(sources['rankings.html'].includes('汎用の必殺技・アクションスキルはコツなし、固有の必殺技、アクションスキルとパーティスキル、超特殊能力はコツLv.1で計算しています。'),'rankings.html: skill ranking hint bases must appear in the notes');
+assert(sources['rankings.html'].includes('汎用の必殺技、アクションスキルはコツなし、固有の必殺技、アクションスキルとパーティスキル、超特殊能力はコツLv.1で計算しています。'),'rankings.html: skill ranking hint bases must appear in the notes');
 assert(!sources['rankings.html'].includes('換算した参考値です'),'rankings.html: obsolete estimated skill experience note must be removed');
 assert(sources['skill_rankings.js'].includes("skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0"),'skill_rankings.js: unique finishers/actions must use observed tip Lv1 cost');
 assert(sources['skill_rankings.js'].includes('function rankingCost('),'skill_rankings.js: source costs must be used directly');

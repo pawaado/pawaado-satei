@@ -187,7 +187,7 @@ test('unique finishers, generic actions and all supers use exact costs and the n
   assert(!row.includes('参考')&&!row.includes('未確認'),skill.name+' Lv'+level+' must use exact experience');
  }
  const notes=file('rankings.html');
- assert(notes.includes('汎用の必殺技・アクションスキルはコツなし、固有の必殺技、アクションスキルとパーティスキル、超特殊能力はコツLv.1で計算しています。'));
+ assert(notes.includes('汎用の必殺技、アクションスキルはコツなし、固有の必殺技、アクションスキルとパーティスキル、超特殊能力はコツLv.1で計算しています。'));
  assert(!notes.includes('換算した参考値です'));
 });
 
