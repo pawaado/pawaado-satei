@@ -105,7 +105,7 @@ function skillCandidateEligible(skill){
 }
 // 読みが異なる漢字の名称は明示して、プルダウン内を五十音順に保つ。
 const candidateSkillKana=D.skillRankings?.readings||{};
-const candidateCategoryOrder=['必殺技','アクションスキル','超特殊能力'];
+const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力'];
 const candidateKanaCollator=new Intl.Collator('ja');
 function candidateLevelCosts(skill,level,hint){
   if(!skill||!Number.isInteger(level)||level<1||level>skill.levels.length)return null;
@@ -132,7 +132,7 @@ function candidateChoiceFromValue(value){
 }
 // 汎用技もレベル数が2以上ならLv.別候補を表示する（双剣士・オーブストライカーなど）。
 function candidateHasLevels(skill){
-  return skill.kind!=='汎用'||skill.levels.length>1;
+  return skill.category!=='パーティスキル'&&(skill.kind!=='汎用'||skill.levels.length>1);
 }
 function candidateOptionLabel(skill,level){
   if(!candidateHasLevels(skill))return skill.name;
