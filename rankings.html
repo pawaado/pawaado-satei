@@ -145,7 +145,7 @@
       .tab{font-size:12px;padding:12px 2px}
     }
   </style>
-  <link rel="stylesheet" href="skill_rankings.css?v=20261031-ranking-balanced-widths-1">
+  <link rel="stylesheet" href="skill_rankings.css?v=20261211-party-skill-1">
 </head>
 <body>
   <header class="site-header">
@@ -155,7 +155,7 @@
   <main>
     <nav class="ranking-mode-tabs" role="tablist" aria-label="ランキング種類">
       <button class="ranking-mode-tab" type="button" data-ranking-mode="basic" role="tab" aria-selected="true" aria-pressed="true" aria-controls="basicRankingView">基本能力・特殊能力</button>
-      <button class="ranking-mode-tab" type="button" data-ranking-mode="skills" role="tab" aria-selected="false" aria-pressed="false" aria-controls="skillRankingView"><span class="mode-title-first">必殺技・アクションスキル・</span><span class="mode-title-second">超特殊能力</span></button>
+      <button class="ranking-mode-tab" type="button" data-ranking-mode="skills" role="tab" aria-selected="false" aria-pressed="false" aria-controls="skillRankingView"><span class="mode-title-first">必殺技・パーティスキル・</span><span class="mode-title-second">アクションスキル・超特殊能力</span></button>
     </nav>
     <div id="basicRankingView">
     <nav class="tabs" aria-label="ジョブ系統の選択">
@@ -201,14 +201,14 @@
         <h2>注記</h2>
         <div id="skillRankNoteSingle">
           <ul>
-            <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
+            <li>汎用の必殺技・アクションスキルはコツなし、固有技・パーティスキル・超特殊能力はコツLv.1で計算しています。</li>
             <li id="skillHpNoteSingle">HP依存の超特殊能力は生命力110の状態で計算しています。</li>
             <li id="skillResistanceNoteSingle">耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
           </ul>
         </div>
         <div id="skillRankNoteTotal" hidden>
           <ul>
-            <li>汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。</li>
+            <li>汎用の必殺技・アクションスキルはコツなし、固有技・パーティスキル・超特殊能力はコツLv.1で計算しています。</li>
             <li id="skillHpNoteTotal">HP依存の超特殊能力は生命力110の状態で計算しています。</li>
             <li id="skillResistanceNoteTotal">耐性に影響する超特殊能力は他の耐性に影響するものを除いた状態で計算しています。</li>
             <li>下位能力込みと記載した超特殊能力は下位の特殊能力（コツなし）を含めて計算しています。</li>
@@ -218,8 +218,8 @@
     </div>
   </main>
 
-  <script src="data.js?v=20261209-ability-prerequisites-5"></script>
-  <script src="skill_master.js?v=20261209-ability-prerequisites-5"></script>
+  <script src="data.js?v=20261211-party-skill-1"></script>
+  <script src="skill_master.js?v=20261211-party-skill-1"></script>
   <script>
   (()=>{
     const D=window.PAWAADO_DATA;
@@ -443,6 +443,6 @@
     render('剣士系統');
   })();
   </script>
-  <script src="skill_rankings.js?v=20261204-compact-state"></script>
+  <script src="skill_rankings.js?v=20261211-party-skill-1"></script>
 </body>
 </html>
