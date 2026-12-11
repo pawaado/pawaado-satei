@@ -123,6 +123,9 @@ test('party skill is available to every job and attribute with one fixed cost an
  const script=read('script.js');
  assert(script.includes("const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力']"));
  assert(script.includes('if(skill.noAbilityLevel===true)return false'));
+ assert(script.includes("const fixedPartySkill=skill.category==='パーティスキル'||skill.noAbilityLevel===true"));
+ assert(script.includes('const range=!fixedPartySkill&&candidateHasLevels(skill)&&Number(row.level)<max'));
+
 });
 
 test('fire swordsman can select the verified Wind Protection and Magic Modification supers',()=>{
