@@ -1005,7 +1005,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261209-ability-prerequisites-5');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261211-party-skill-1');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
