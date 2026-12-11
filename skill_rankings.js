@@ -1,4 +1,4 @@
-/* 査定効率ランキング：スキル系6系統／Lv.別・Lv.累計。ゲームデータ正本 data.js を直接参照。 */
+/* 査定効率ランキング：必殺技等4分類／6ジョブ系統／Lv.別・Lv.累計。ゲームデータ正本 data.js を直接参照。 */
 (()=>{
   'use strict';
   const dataset=window.PAWAADO_DATA?.skillRankings;
@@ -30,12 +30,12 @@
   const fmt=(n,d=3)=>Number.isFinite(n)?(Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):n.toFixed(d).replace(/0+$/,'').replace(/\.$/,'')):'—';
   const totalCost=arr=>arr.reduce((a,n)=>a+Number(n||0),0);
   const expKeys=['筋力','敏捷','技術','知力','精神'];
-  const typeClasses={'必殺技':'skill-category-finisher','アクションスキル':'skill-category-action','超特殊能力':'skill-category-super'};
+  const typeClasses={'必殺技':'skill-category-finisher','パーティスキル':'skill-category-party','アクションスキル':'skill-category-action','超特殊能力':'skill-category-super'};
   const levelLabels={single1:'Lv.1',single2:'Lv.2',single3:'Lv.3'};
   // 比較条件：超特殊能力・固有の必殺技/アクションはコツLv1、汎用はコツなし。
   // 全段階の必要経験点は data.js の比較対象コツLvで直接確認済み。
   // 今後データのコツLvが一致しないものが追加されても逆算で推測せず、順位対象外とする。
-  const targetTip=skill=>skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const targetTip=skill=>skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   function rankingCost(skill,level){
     const tip=targetTip(skill),sourceTip=Number(level.tip);
     if(sourceTip!==tip)return {cost:[0,0,0,0,0],tip,sourceTip,verified:false};
@@ -69,11 +69,11 @@
     const baseScore=hp?hpScore(skill,job,index):D.skillJobScore(skill,l,job)?.[0];
     const score=typeof baseScore==='number'?baseScore+D.rankingSuperResistanceAdjustment(job,skill.name,index):baseScore;
     const canRank=exp>0&&typeof score==='number'&&Number.isFinite(score);
-    const phase='single'+l.lv;
+    const phase=skill.category==='パーティスキル'?'party':'single'+l.lv;
     const detail=skill.category==='超特殊能力'?Object.entries(l.effect||{}).map(([name,value])=>name+' '+(typeof value==='number'&&value>0?'+':'')+value+(typeof value==='number'?'%':'')).join('、'):'';
-    return {name:skill.name,kind:skill.kind,hasAbilityLevels:skill.levels.length>1,category:skill.category,job,attribute:skill.attribute,
-      phase,label:levelLabels[phase]||'Lv.'+l.lv,exp,cost,score:canRank?score:null,rawScore:score,eff:canRank?score/exp:null,
-      conditions:'Lv.'+l.lv+': '+l.condition,detail,hp,resistance:Boolean(skill.resistance),
+    return {name:skill.name,kind:skill.kind,hasAbilityLevels:skill.levels.length>1,noAbilityLevel:Boolean(skill.noAbilityLevel),category:skill.category,job,attribute:skill.attribute,
+      phase,label:skill.category==='パーティスキル'?'':(levelLabels[phase]||'Lv.'+l.lv),exp,cost,score:canRank?score:null,rawScore:score,eff:canRank?score/exp:null,
+      conditions:skill.category==='パーティスキル'?'':'Lv.'+l.lv+(l.condition?': '+l.condition:''),detail,hp,resistance:Boolean(skill.resistance),
       tip:normalized.tip,sourceTip:l.tip,verifiedCost:normalized.verified,
       unrankedReason:!normalized.verified?'指定コツLvの必要経験点が未確認':exp<=0?'必要経験点0／未確認':'査定の固定値が未確定'};
   }
@@ -90,10 +90,10 @@
     const canRank=verified&&scoresKnown&&exp>0;
     const maxLv=skill.levels[skill.levels.length-1].lv;
     return {...stages[stages.length-1],
-      phase:'total',label:stages.length===1?'Lv.1':'Lv.1〜'+maxLv,
+      phase:'total',label:skill.category==='パーティスキル'?'':(stages.length===1?'Lv.1':'Lv.1〜'+maxLv),
       cost,exp,score:canRank?score:null,rawScore:score,
       eff:canRank?score/exp:null,verifiedCost:verified,
-      conditions:stages.map(row=>row.conditions).join('／'),
+      conditions:skill.category==='パーティスキル'?'':stages.map(row=>row.conditions).join('／'),
       detail:'',
       unrankedReason:!verified?'指定コツLvの必要経験点が未確認':exp<=0?'必要経験点0／未確認':'査定の固定値が未確定'};
   }
@@ -196,7 +196,7 @@
     const notes=[row.hp?'<span class="ranking-note-tag">HP依存</span>':'',
       row.resistance?'<span class="ranking-note-tag">耐性影響</span>':''].filter(Boolean).join('');
     // 累計版はスキル名のみ。単独版は固有・超特と、能力Lv.を持つ双剣士の汎用を表示。
-    const showLevel=currentLevelMode==='single'&&(row.kind!=='汎用'||row.hasAbilityLevels);
+    const showLevel=currentLevelMode==='single'&&row.category!=='パーティスキル'&&(row.kind!=='汎用'||row.hasAbilityLevels);
     const levelHtml=showLevel?'<span class="skill-level">'+escapeHTML(levelLabels[row.phase]||row.label)+'</span>':'';
     const nameHtml=row.withLower
       ?'<span class="skill-row-title" title="'+escapeHTML(row.name)+'">'+escapeHTML(row.sortName)+'</span><span class="skill-name-subline">(下位能力込み)</span>'

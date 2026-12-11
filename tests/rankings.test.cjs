@@ -55,7 +55,7 @@ test('ranking notes use the renamed section and do not describe the expanded ele
  assert(!html.includes('～攻撃は火攻撃、風攻撃、水攻撃のいずれかを指します。'));
  const basicNotes=html.split('<section class="notes">')[1]?.split('</section>')[0]||'';
  assert(!basicNotes.includes('コツLv0で比較しています'));
- assert(html.includes('汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。'));
+ assert(html.includes('汎用の必殺技・アクションスキルはコツなし、固有技・パーティスキル・超特殊能力はコツLv.1で計算しています。'));
  assert(!html.includes('コツLv2から換算した参考値'));
  assert(html.includes('data-group="僧侶系統" aria-pressed="false">僧侶系統</button>'));
 });

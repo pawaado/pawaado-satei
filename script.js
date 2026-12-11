@@ -105,7 +105,7 @@ function skillCandidateEligible(skill){
 }
 // 読みが異なる漢字の名称は明示して、プルダウン内を五十音順に保つ。
 const candidateSkillKana=D.skillRankings?.readings||{};
-const candidateCategoryOrder=['必殺技','アクションスキル','超特殊能力'];
+const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力'];
 const candidateKanaCollator=new Intl.Collator('ja');
 function candidateLevelCosts(skill,level,hint){
   if(!skill||!Number.isInteger(level)||level<1||level>skill.levels.length)return null;
@@ -132,6 +132,7 @@ function candidateChoiceFromValue(value){
 }
 // 汎用技もレベル数が2以上ならLv.別候補を表示する（双剣士・オーブストライカーなど）。
 function candidateHasLevels(skill){
+  if(skill.noAbilityLevel===true)return false;
   return skill.kind!=='汎用'||skill.levels.length>1;
 }
 function candidateOptionLabel(skill,level){
@@ -1004,7 +1005,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261209-ability-prerequisites-5');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261211-party-skill-1');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
@@ -1247,7 +1248,7 @@ function sampleResultHtml(entry,index,multiple=false){
     ${headerHtml}
     <div class="result-block"><h3>基本能力</h3>${resultTable(finalItems,'basic')}</div>
     <div class="result-block"><h3>${job.value==='双剣士'?'特殊能力等':'特殊能力'}</h3>${resultTable(finalItems,'special')}</div>
-    ${candidateChoiceList().length||candidateSkillConditions.size?`<div class="result-block"><h3>必殺技・アクションスキル・超特殊能力</h3>${resultTable(finalItems,'candidate')}</div>`:''}
+    ${candidateChoiceList().length||candidateSkillConditions.size?`<div class="result-block"><h3>必殺技・パーティスキル・アクションスキル・超特殊能力</h3>${resultTable(finalItems,'candidate')}</div>`:''}
     <div class="result-block score-result-block"><h3>査定上昇量</h3><span class="score-gain">${scoreText}</span></div>
     <div class="result-block"><h3>残経験点</h3><div class="remain-grid">${remainHtml}</div></div>
   </div>`;

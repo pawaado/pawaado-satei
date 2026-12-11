@@ -1,5 +1,5 @@
 /*
- * 必殺技・アクションスキル・超特殊能力のデータ正本。
+ * 必殺技・パーティスキル・アクションスキル・超特殊能力のデータ正本。
  * jobs: 取得可能ジョブ / attribute: 属性（nullは全属性）
  * levels[].condition: 修得条件 / levels[].tip: 登録されたコツLv
  * levels[].cost: そのLvの追加経験点 [筋力,敏捷,技術,知力,精神]
@@ -11,7 +11,7 @@
  * ※ HP依存スキルの固定査定はnull（別途HPで計算）。
  */
 window.PAWAADO_DATA.skillRankings = {
-  "version": "2026-12-04-sousui-madan",
+  "version": "20261211-party-skill-1",
   "description": "元画像・過去会話から統合されたスキルマスターを基に作成。レベル別費用は表示コツ時点の値。",
   "skills": [
     // 一点再生: 僧侶実測、他ジョブは単体攻撃倍率1%=45・回復査定0から算出。
@@ -13970,6 +13970,34 @@ window.PAWAADO_DATA.skillRankings = {
       ],
       "hp": false,
       "resistance": true,
+      "upper": null
+    } ,
+    {
+      "name": "強烈な叩きつけ",
+      "category": "パーティスキル",
+      "kind": "パーティ",
+      "jobs": ["剣士","弓使い","重戦士","魔法使い","僧侶","魔闘士","双剣士"],
+      "attribute": null,
+      "noAbilityLevel": true,
+      "levels": [
+        {
+          "lv": 1,
+          "cost": [130,130,260,130,0],
+          "tip": 1,
+          "condition": "",
+          "scores": {
+            "剣士": [600,600],
+            "弓使い": [600,600],
+            "重戦士": [600,600],
+            "魔法使い": [600,600],
+            "僧侶": [600,600],
+            "魔闘士": [600,600],
+            "双剣士": [600,600]
+          }
+        }
+      ],
+      "hp": false,
+      "resistance": false,
       "upper": null
     }
   ]
