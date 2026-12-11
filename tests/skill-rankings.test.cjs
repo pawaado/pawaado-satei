@@ -121,7 +121,7 @@ test('uses directly observed tip Lv1 for supers/unique skills and no-tip for eve
  const master=context.PAWAADO_DATA.skillRankings;
  const byCategory={};
  for(const skill of master.skills){
-  const tip=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const tip=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   for(const level of skill.levels){
    byCategory[skill.category]??={same:0,converted:0};
    byCategory[skill.category][level.tip===tip?'same':'converted']++;
@@ -143,7 +143,7 @@ test('uses directly observed tip Lv1 for supers/unique skills and no-tip for eve
    for(const lv of skill.levels){
     const row=rowForSkill(html,skill.name,lv.lv);
     if(!row)continue; // unranked or duplicate class rows can still be checked independently
-    const target=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+    const target=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
     const cost=lv.cost.reduce((sum,n)=>sum+Number(n||0),0);
     assert(row.includes('<td class="skill-rank-exp">'+cost+'</td>'),skill.name+' Lv'+lv.lv+' / '+button.dataset.skillJob);
     assert(!row.includes('（ランキング比較条件）'),'hint basis belongs in the shared ranking notes, not every row');
@@ -187,14 +187,43 @@ test('unique finishers, generic actions and all supers use exact costs and the n
   assert(!row.includes('参考')&&!row.includes('未確認'),skill.name+' Lv'+level+' must use exact experience');
  }
  const notes=file('rankings.html');
- assert(notes.includes('汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。'));
+ assert(notes.includes('汎用の必殺技・アクションスキルはコツなし、固有技・パーティスキル・超特殊能力はコツLv.1で計算しています。'));
  assert(!notes.includes('換算した参考値です'));
+});
+
+
+test('party skills have one fixed cost/score, no ability level label, and appear in all ranking groups',()=>{
+ const {context,elements,jobButtons}=load();
+ const skill=context.PAWAADO_DATA.skillRankings.skills.find(x=>x.name==='強烈な叩きつけ');
+ assert(skill,'party skill must be in canonical master');
+ assert.equal(skill.category,'パーティスキル');
+ assert.equal(skill.noAbilityLevel,true);
+ assert.equal(skill.attribute,null);
+ assert.deepEqual(Array.from(skill.levels[0].cost),[130,130,260,130,0]);
+ assert.equal(skill.levels[0].tip,1);
+ assert.deepEqual(Array.from(skill.levels[0].scores['弓使い']),[600,600]);
+ const single=context.hpAudit.asRow(skill,'弓使い',0);
+ const total=context.hpAudit.asTotalRow(skill,'弓使い');
+ assert.equal(single.phase,'party');
+ assert.equal(single.label,'');
+ assert.equal(single.conditions,'');
+ assert.equal(total.label,'');
+ assert.equal(total.conditions,'');
+ for(const button of jobButtons){
+  button.click();
+  const row=rowForSkill(elements.skillRankingRoot.innerHTML,'強烈な叩きつけ',1);
+  assert(row,button.dataset.skillJob+' must show the party skill');
+  assert(row.includes('class="skill-category-party"'));
+  assert(row.includes('<td class="skill-rank-score">600</td>'));
+  assert(row.includes('<td class="skill-rank-exp">650</td>'));
+  assert(!row.includes('skill-level'),'party skill must not display an ability Lv.');
+ }
 });
 
 test('no registered skill costs require a reverse estimate',()=>{
  const {context}=load();
  const unknown=context.PAWAADO_DATA.skillRankings.skills.flatMap(skill=>{
-  const target=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const target=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   return skill.levels.filter(level=>level.tip!==target).map(level=>skill.name+' Lv'+level.lv);
  }).sort();
  assert.deepEqual(Array.from(unknown),[]);
