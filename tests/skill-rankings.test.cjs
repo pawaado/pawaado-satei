@@ -211,7 +211,7 @@ test('unique finishers, generic actions and all supers use exact costs and the n
 test('no registered skill costs require a reverse estimate',()=>{
  const {context}=load();
  const unknown=context.PAWAADO_DATA.skillRankings.skills.flatMap(skill=>{
-  const target=skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const target=skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   return skill.levels.filter(level=>level.tip!==target).map(level=>skill.name+' Lv'+level.lv);
  }).sort();
  assert.deepEqual(Array.from(unknown),[]);
