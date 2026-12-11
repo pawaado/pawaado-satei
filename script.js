@@ -72,7 +72,10 @@ function candidateRuleOptions(){
     const skill=skillByName.get(row.name);
     if(!skill)return [];
     const max=Number(skill.levels[skill.levels.length-1]?.lv||1);
-    const range=candidateHasLevels(skill)&&Number(row.level)<max;
+    // パーティスキルは能力Lvを持たない固定候補。未取得候補に登録されていれば、
+    // こだわり条件にも「取得する」として必ず表示する（Lv範囲条件にはしない）。
+    const fixedPartySkill=skill.category==='パーティスキル'||skill.noAbilityLevel===true;
+    const range=!fixedPartySkill&&candidateHasLevels(skill)&&Number(row.level)<max;
     const levels=range?skill.levels.filter(l=>Number(l.lv)>=Number(row.level)):[{lv:row.level}];
     return levels.filter(l=>candidateLevelCosts(skill,Number(l.lv),row.hint))
       .map(l=>({key:candidateRuleKey(row.name,l.lv),name:row.name,level:Number(l.lv),
@@ -1005,7 +1008,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261211-party-skill-1');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261211-party-skill-custom-2');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
