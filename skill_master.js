@@ -11,7 +11,7 @@
  * ※ HP依存スキルの固定査定はnull（別途HPで計算）。
  */
 window.PAWAADO_DATA.skillRankings = {
-  "version": "20261211-party-skill-1",
+  "version": "20261213-gaia-impulse-1",
   "description": "元画像・過去会話から統合されたスキルマスターを基に作成。レベル別費用は表示コツ時点の値。",
   "skills": [
     // 一点再生: 僧侶実測、他ジョブは単体攻撃倍率1%=45・回復査定0から算出。
@@ -1040,6 +1040,45 @@ window.PAWAADO_DATA.skillRankings = {
               400,
               1050
             ]
+          }
+        }
+      ],
+      "hp": false,
+      "resistance": false,
+      "upper": null
+    },
+    {
+      "name": "ガイアインパルス",
+      "category": "アクションスキル",
+      "kind": "固有",
+      "jobs": ["オーブストライカー"],
+      "attribute": "風",
+      "levels": [
+        {
+          "lv": 1,
+          "cost": [0, 38, 77, 89, 64],
+          "tip": 1,
+          "condition": "器用さ40以上",
+          "scores": {
+            "オーブストライカー": [1500, 1500]
+          }
+        },
+        {
+          "lv": 2,
+          "cost": [0, 49, 99, 116, 82],
+          "tip": 1,
+          "condition": "器用さ60以上",
+          "scores": {
+            "オーブストライカー": [900, 2400]
+          }
+        },
+        {
+          "lv": 3,
+          "cost": [0, 170, 341, 398, 284],
+          "tip": 1,
+          "condition": "器用さ80以上",
+          "scores": {
+            "オーブストライカー": [900, 3300]
           }
         }
       ],
@@ -14149,6 +14188,7 @@ window.PAWAADO_DATA.skillHintCosts = {
 // スキル名の読み仮名正本。ランキングの同率順と取得候補の五十音順で共用する。
 // カタカナのみの名称は名称そのものを比較キーとする。
 window.PAWAADO_DATA.skillRankings.readings={
+  "ガイアインパルス": "ガイアインパルス",
   "命脈の環": "めいみゃくのわ",
   "沸き立つ活力": "わきたつかつりょく",
   "受技の心得": "うけわざのこころえ",
