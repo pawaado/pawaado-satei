@@ -1008,7 +1008,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261211-party-skill-custom-2');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261213-gaia-impulse');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
