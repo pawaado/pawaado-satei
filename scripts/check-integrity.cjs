@@ -61,9 +61,9 @@ assert(!sources['resistance_patch.js'].includes("createElement('style')"),'resis
 for(const selector of ['.extra-resistance-list{','.super-controls{','.extra-resistance-group-remove{'])assert(mainStyle.includes(selector),`style.css: resistance UI style missing: ${selector}`);
 assert(sources['photo_import.js'].includes('DATA_JOB_GRAY_TEMPLATES'),'photo_import.js: ability-data job icon templates missing');
 assert(sources['photo_import.js'].includes('function dataJobByIcon('),'photo_import.js: ability-data job icon recognition missing');
-assert(sources['photo_import.js'].includes("else out.job=abilityUpIdentity.job||dataIdentity.job||''"),'photo_import.js: ability-up job must have priority over ability-data icon');
-assert(sources['photo_import.js'].includes("if(jobResult.job)abilityUpIdentity.job=jobResult.job;"),'photo_import.js: the single ability-up job should be assigned directly');
-assert(sources['photo_import.js'].includes('const hasCharacterScreens=hasData&&(hasAbilityUp||hasTraining)'),'photo_import.js: ability data plus training must be accepted without ability-up');
+assert(sources['photo_import.js'].includes("const directJob=abilityUpIdentity.job&&!abilityUpIdentity.candidate?abilityUpIdentity.job:"),'photo_import.js: only exact ability-up job text should override corroborating evidence');
+assert(sources['photo_import.js'].includes("if(jobResult.job){abilityUpIdentity.job=jobResult.job;abilityUpIdentity.candidate=!!jobResult.candidate;}"),'photo_import.js: exact and candidate ability-up job reads must be tracked separately');
+assert(sources['photo_import.js'].includes('const hasCharacterScreens=hasData||hasAbilityUp'),'photo_import.js: every recognized screen must be partially imported without requiring its paired screen');
 assert(sources['photo_import.js'].includes('EXTRA_ABILITY_MASKS_20261002_IMG1011'),'photo_import.js: IMG_1011 regression templates missing');
 assert(sources['photo_import.js'].includes('EXTRA_ABILITY_MASKS_20261003_IMG1049'),'photo_import.js: IMG_1049 regression templates missing');
 assert(sources['photo_import.js'].includes('superCell:isSuperAbilityCellByColor(yellow)'),'photo_import.js: long gold super cells must use the relaxed color classifier');
@@ -72,7 +72,7 @@ assert(sources['photo_import.js'].includes('markHint=shapeMark||visualMark'),'ph
 assert(sources['photo_import.js'].includes('function sourcePixelCrop('),'photo_import.js: source-resolution ○/◎ crop missing');
 assert(sources['photo_import.js'].includes('mark.width=(ex-sx)*zoom'),'photo_import.js: source ○/◎ mark must be enlarged before shape classification');
 assert(sources['photo_import.js'].includes('const shape=sourceMark||visualMark||exactPairMark'),'photo_import.js: source ○/◎ shape must outrank same-name and full-cell fallback');
-assert(sources['photo_import.js'].includes('if(!abilityUpIdentity.job){'),'photo_import.js: data-screen job icon should be skipped after ability-up job is known');
+assert(sources['photo_import.js'].includes('if(!abilityUpIdentity.job||abilityUpIdentity.candidate){'),'photo_import.js: job icon must corroborate a partial ability-up OCR candidate');
 assert(sources['script.js'].includes("(entry.confirmed===true||entry.inferred===true)&&(entry.level===1||entry.level===2)"),'script.js: only confirmed or explicitly inferred super names with known Lv may affect input');
 assert(sources['script.js'].includes('for(const entry of confirmedSupers)'),'script.js: lower prerequisites must come only from confirmed supers');
 assert(sources['photo_import.js'].includes("if(cell.superCell)return '';"),'photo_import.js: super image matching must not use relaxed fallback');
@@ -83,9 +83,9 @@ assert(sources['photo_import.js'].includes('s.level=null;'),'photo_import.js: co
 assert(sources['script.js'].includes("raw==='〜攻撃'||raw==='～攻撃'")&&sources['script.js'].includes("attribute.value.slice(0,1)+'攻撃'"),'script.js: generic elemental attack must be displayed as selected attribute');
 const basicRankingNote=sources['rankings.html'].split('<section class="notes">')[1]?.split('</section>')[0]||'';
 assert(!basicRankingNote.includes('コツLv0で比較しています'),'rankings.html: removed generic hint note must not return to basic ranking');
-assert(sources['rankings.html'].includes('汎用の必殺技・アクションスキルはコツなし、その他の必殺技等はコツLv.1で計算しています。'),'rankings.html: skill ranking hint bases must appear in the notes');
+assert(sources['rankings.html'].includes('汎用の必殺技、アクションスキルはコツなし、固有の必殺技、アクションスキルとパーティスキル、超特殊能力はコツLv.1で計算しています。'),'rankings.html: skill ranking hint bases must appear in the notes');
 assert(!sources['rankings.html'].includes('換算した参考値です'),'rankings.html: obsolete estimated skill experience note must be removed');
-assert(sources['skill_rankings.js'].includes("skill.category==='超特殊能力'||skill.kind==='固有'?1:0"),'skill_rankings.js: unique finishers/actions must use observed tip Lv1 cost');
+assert(sources['skill_rankings.js'].includes("skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0"),'skill_rankings.js: unique finishers/actions must use observed tip Lv1 cost');
 assert(sources['skill_rankings.js'].includes('function rankingCost('),'skill_rankings.js: source costs must be used directly');
 assert(!sources['skill_rankings.js'].includes('costRatioByTip'),'skill_rankings.js: reverse cost estimation must not return');
 assert(!sources['rankings.html'].includes('～攻撃は火攻撃、風攻撃、水攻撃のいずれかを指します。'),'rankings.html: generic elemental attack note must be removed');
