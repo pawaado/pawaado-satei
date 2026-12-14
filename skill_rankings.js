@@ -30,12 +30,12 @@
   const fmt=(n,d=3)=>Number.isFinite(n)?(Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):n.toFixed(d).replace(/0+$/,'').replace(/\.$/,'')):'—';
   const totalCost=arr=>arr.reduce((a,n)=>a+Number(n||0),0);
   const expKeys=['筋力','敏捷','技術','知力','精神'];
-  const typeClasses={'必殺技':'skill-category-finisher','アクションスキル':'skill-category-action','超特殊能力':'skill-category-super'};
+  const typeClasses={'必殺技':'skill-category-finisher','アクションスキル':'skill-category-action','超特殊能力':'skill-category-super','パーティスキル':'skill-category-party'};
   const levelLabels={single1:'Lv.1',single2:'Lv.2',single3:'Lv.3'};
-  // 比較条件：超特殊能力・固有の必殺技/アクションはコツLv1、汎用はコツなし。
+  // 比較条件：超特殊能力・パーティスキル・固有技はコツLv1、汎用はコツなし。
   // 全段階の必要経験点は data.js の比較対象コツLvで直接確認済み。
   // 今後データのコツLvが一致しないものが追加されても逆算で推測せず、順位対象外とする。
-  const targetTip=skill=>skill.category==='超特殊能力'||skill.kind==='固有'?1:0;
+  const targetTip=skill=>skill.category==='超特殊能力'||skill.category==='パーティスキル'||skill.kind==='固有'?1:0;
   function rankingCost(skill,level){
     const tip=targetTip(skill),sourceTip=Number(level.tip);
     if(sourceTip!==tip)return {cost:[0,0,0,0,0],tip,sourceTip,verified:false};
