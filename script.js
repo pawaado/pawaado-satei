@@ -29,6 +29,7 @@ const job=document.getElementById('job');
 const attribute=document.getElementById('attribute');
 const VALID_ATTRIBUTES=new Set(['火属性','風属性','水属性']);
 let pendingPhotoAbilities=null;
+let pendingPhotoBasics=null;
 const pendingSuperPrerequisites=new Set();
 function hasAttribute(){return VALID_ATTRIBUTES.has(attribute?.value||'');}
 function hasSpecialAccess(){return hasAttribute();}
@@ -71,7 +72,10 @@ function candidateRuleOptions(){
     const skill=skillByName.get(row.name);
     if(!skill)return [];
     const max=Number(skill.levels[skill.levels.length-1]?.lv||1);
-    const range=candidateHasLevels(skill)&&Number(row.level)<max;
+    // パーティスキルは能力Lvを持たない固定候補。未取得候補に登録されていれば、
+    // こだわり条件にも「取得する」として必ず表示する（Lv範囲条件にはしない）。
+    const fixedPartySkill=skill.category==='パーティスキル'||skill.noAbilityLevel===true;
+    const range=!fixedPartySkill&&candidateHasLevels(skill)&&Number(row.level)<max;
     const levels=range?skill.levels.filter(l=>Number(l.lv)>=Number(row.level)):[{lv:row.level}];
     return levels.filter(l=>candidateLevelCosts(skill,Number(l.lv),row.hint))
       .map(l=>({key:candidateRuleKey(row.name,l.lv),name:row.name,level:Number(l.lv),
@@ -104,7 +108,7 @@ function skillCandidateEligible(skill){
 }
 // 読みが異なる漢字の名称は明示して、プルダウン内を五十音順に保つ。
 const candidateSkillKana=D.skillRankings?.readings||{};
-const candidateCategoryOrder=['必殺技','アクションスキル','超特殊能力'];
+const candidateCategoryOrder=['必殺技','パーティスキル','アクションスキル','超特殊能力'];
 const candidateKanaCollator=new Intl.Collator('ja');
 function candidateLevelCosts(skill,level,hint){
   if(!skill||!Number.isInteger(level)||level<1||level>skill.levels.length)return null;
@@ -131,6 +135,7 @@ function candidateChoiceFromValue(value){
 }
 // 汎用技もレベル数が2以上ならLv.別候補を表示する（双剣士・オーブストライカーなど）。
 function candidateHasLevels(skill){
+  if(skill.noAbilityLevel===true)return false;
   return skill.kind!=='汎用'||skill.levels.length>1;
 }
 function candidateOptionLabel(skill,level){
@@ -374,11 +379,16 @@ function updateJobs(){
 }
 academy.addEventListener('change',()=>{updateJobs();renderExp();validateAllInline();});
 job.addEventListener('change',()=>{
-  pendingPhotoAbilities=null;pendingSuperPrerequisites.clear();
+  pendingSuperPrerequisites.clear();
   clearCustomConditionsState();
   candidateSkills.clear();candidateSkillConditions.clear();
   updateInputAvailabilityUI();
   clearBasicState();renderBasic();renderSpecials();applyCurrentJobTheme();
+  applyPendingPhotoBasics();
+  if(pendingPhotoAbilities&&(hasSpecialAccess()||hasAcademyJob())){
+    const queued=pendingPhotoAbilities;pendingPhotoAbilities=null;
+    applyRecognizedPhotoAbilities(queued.data,queued.options);
+  }
 });
 attribute?.addEventListener('change',()=>{
   if(!VALID_ATTRIBUTES.has(attribute.value))attribute.value='';
@@ -998,7 +1008,7 @@ function ensureActiveCalcWorker(){
   if(typeof Worker==='undefined'){
     throw new Error('このブラウザではWeb Workerを利用できません。');
   }
-  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261204-compact-state');
+  activeCalcWorker=new Worker('./pawaado_worker.js?v=20261214-gaia-impulse-2');
   return activeCalcWorker;
 }
 async function optimizeAsync(exp){
@@ -1241,7 +1251,7 @@ function sampleResultHtml(entry,index,multiple=false){
     ${headerHtml}
     <div class="result-block"><h3>基本能力</h3>${resultTable(finalItems,'basic')}</div>
     <div class="result-block"><h3>${job.value==='双剣士'?'特殊能力等':'特殊能力'}</h3>${resultTable(finalItems,'special')}</div>
-    ${candidateChoiceList().length||candidateSkillConditions.size?`<div class="result-block"><h3>必殺技・アクションスキル・超特殊能力</h3>${resultTable(finalItems,'candidate')}</div>`:''}
+    ${candidateChoiceList().length||candidateSkillConditions.size?`<div class="result-block"><h3>必殺技・パーティスキル・アクションスキル・超特殊能力</h3>${resultTable(finalItems,'candidate')}</div>`:''}
     <div class="result-block score-result-block"><h3>査定上昇量</h3><span class="score-gain">${scoreText}</span></div>
     <div class="result-block"><h3>残経験点</h3><div class="remain-grid">${remainHtml}</div></div>
   </div>`;
@@ -1760,6 +1770,7 @@ function setupUsageModal(){
 }
 
 function resetAll(){
+  pendingPhotoAbilities=null;pendingPhotoBasics=null;pendingSuperPrerequisites.clear();
   expSamples=[Object.fromEntries(expNames.map(n=>[n,'']))];
   plannedExp=Object.fromEntries(expNames.map(n=>[n,'']));
   document.querySelectorAll('input[type="number"]').forEach(i=>{i.value='';});
@@ -1786,6 +1797,21 @@ function resetAll(){
   document.getElementById('result').textContent='';
 }
 
+
+function applyPendingPhotoBasics(){
+  if(!pendingPhotoBasics||!hasAcademyJob())return false;
+  const row=D.academies.find(r=>r[0]===academy.value&&r[1]===job.value);
+  if(!row)return false;
+  basicNames.forEach((name,index)=>{
+    const value=pendingPhotoBasics[name];
+    const valid=Number.isInteger(value)&&value>=1&&value<=Number(row[index+2]);
+    const input=document.getElementById('basic_'+name);
+    if(input)input.value=valid?String(value):'';
+    basicHints[name]=0;basicOwned[name]=false;applyBasicVisual(name);
+  });
+  pendingPhotoBasics=null;
+  return true;
+}
 
 function applySuperIncludedSpecials(superName){
   for(const name of D.superPrerequisites?.[String(superName||'')]||D.superResistances?.[String(superName||'')]?.includes||[]){
@@ -1814,57 +1840,51 @@ window.__PAWAADO_IMPORT_TRAINING_PHOTOS__=patterns=>{
 };
 
 function applyRecognizedPhotoAbilities(data,{replace=false}={}){
-  if(!hasSpecialAccess()){
-    pendingPhotoAbilities={data,options:{replace}};
-    return {owned:[],confirmedSupers:[],resistanceSupers:[],variableScoreSupers:[],deferred:true};
-  }
-  pendingPhotoAbilities=null;
-  const owned=new Set(data.specials||[]);
+  const hasAttribute=hasSpecialAccess();
   const explicitPairMarks=data.explicitPairMarks||{};
+  const owned=new Set(hasAttribute?(data.specials||[]):[]);
 
-  if(replace){
-    specialState.clear();
-    renderSpecials();
+  // 通常特殊能力は属性が確定した場合だけ反映する。未確定なら誤った火・風・水を登録せず保留。
+  if(hasAttribute){
+    pendingPhotoAbilities=null;
+    if(replace){specialState.clear();renderSpecials();}
+    for(const [stem,mark] of Object.entries(explicitPairMarks)){
+      owned.delete(stem+'○');owned.delete(stem+'◎');
+      if(mark==='◎'){owned.add(stem+'○');owned.add(stem+'◎');}
+      else if(mark==='○')owned.add(stem+'○');
+    }
   }
 
-  // 通常特殊能力の○/◎は、画面に直接見えている記号を正本にする。
-  for(const [stem,mark] of Object.entries(explicitPairMarks)){
-    owned.delete(stem+'○');
-    owned.delete(stem+'◎');
-    if(mark==='◎'){owned.add(stem+'○');owned.add(stem+'◎');}
-    else if(mark==='○')owned.add(stem+'○');
-  }
-
-  // 確定した名前に加え、一意に絞った推定名もLv.が読めていれば入力する。
-  // 推定入力の項目は画像読み取り側で警告を表示する。
+  // 超特殊能力の査定に必要なのはジョブのみ。属性の有無とは独立して処理する。
   const confirmedSupers=(data.supers||[]).filter(entry=>
     (entry.confirmed===true||entry.inferred===true)&&(entry.level===1||entry.level===2)
   );
 
-  // 確定した上位能力だけ、対応する下位能力を取得済みに補完する。
-  for(const entry of confirmedSupers){
-    for(const name of D.superPrerequisites?.[entry.name]||D.superResistances?.[entry.name]?.includes||[]){
-      owned.add(name);
+  // 下位能力は通常特殊能力なので、属性確定後だけ補完する。
+  if(hasAttribute){
+    for(const entry of confirmedSupers){
+      for(const name of D.superPrerequisites?.[entry.name]||D.superResistances?.[entry.name]?.includes||[])owned.add(name);
     }
-  }
-
-  for(const name of owned){
-    const i=specialNameIndex.get(name);
-    if(i!==undefined)setSpecialOwned(i,true);
+    for(const name of owned){const i=specialNameIndex.get(name);if(i!==undefined)setSpecialOwned(i,true);}
   }
 
   const variableScoreSupers=confirmedSupers.filter(entry=>{
     const def=D.superResistances?.[entry.name]||D.superScoreRules?.[entry.name];
     if(!def)return false;
     const additiveTypes=new Set(D.resistanceRules?.additiveTypes||[]);
-    const variable=Boolean(D.superScoreRules?.[entry.name]||
-      def.types?.some(type=>!additiveTypes.has(type)));
+    const variable=Boolean(D.superScoreRules?.[entry.name]||def.types?.some(type=>!additiveTypes.has(type)));
     return variable&&(D.superJobEligible(def,data.job)||D.superJobEligible(def,job.value));
   });
-  // 全体入力では空配列でもリセットする。部分入力では確定値がある時だけ既存欄を置き換える。
-  if(replace||variableScoreSupers.length)window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
 
-  return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers};
+  // 属性未確定の通常特殊能力、またはジョブ未確定の超特殊能力が残る場合だけ再処理用に保持。
+  const needsAttribute=!hasAttribute&&((data.specials||[]).length||Object.keys(explicitPairMarks).length);
+  const needsJob=!hasAcademyJob()&&(data.supers||[]).length;
+  pendingPhotoAbilities=(needsAttribute||needsJob)?{data,options:{replace}}:null;
+
+  // ジョブが確定していれば、属性未選択でも超特殊能力を反映する。
+  if(hasAcademyJob()&&(replace||variableScoreSupers.length))window.__PAWAADO_SET_SUPERS__?.(variableScoreSupers);
+  return {owned:[...owned],confirmedSupers,resistanceSupers:variableScoreSupers,variableScoreSupers,
+    deferred:Boolean(needsAttribute||needsJob)};
 }
 
 window.__PAWAADO_IMPORT_IDENTITY_ONLY__=data=>{
@@ -1899,18 +1919,33 @@ window.__PAWAADO_IMPORT_ABILITIES_ONLY__=data=>{
 
 window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(isCalculating) throw new Error('計算が終わってから読み込んでください。');
-  if(!jobsByAcademy[data.academy]?.includes(data.job)) throw new Error('アカデミーとジョブを確認してください。');
-
-  const row=D.academies.find(r=>r[0]===data.academy&&r[1]===data.job);
-  const max=data.academy==='ブートレインアカデミー'?BOOTRAIN_EXP_LIMITS:Object.fromEntries(expNames.map(n=>[n,data.academy==='アクアバレルアカデミー'?2000:DEFAULT_EXP_LIMIT]));
+  pendingPhotoBasics=null;
+  const academyName=String(data?.academy||'');
+  const detectedAcademyValid=!!jobsByAcademy[academyName];
+  const targetAcademy=detectedAcademyValid?academyName:String(academy.value||'');
+  const jobName=String(data?.job||'');
+  const detectedJobValid=detectedAcademyValid&&jobsByAcademy[academyName].includes(jobName);
+  const targetJob=detectedAcademyValid?(detectedJobValid?jobName:''):String(job.value||'');
+  const validJob=!!jobsByAcademy[targetAcademy]?.includes(targetJob);
+  const row=validJob?D.academies.find(r=>r[0]===targetAcademy&&r[1]===targetJob):null;
+  const max=targetAcademy==='ブートレインアカデミー'?BOOTRAIN_EXP_LIMITS:Object.fromEntries(expNames.map(n=>[n,targetAcademy==='アクアバレルアカデミー'?2000:(targetAcademy?DEFAULT_EXP_LIMIT:2000)]));
   const warnings=Array.isArray(data.warnings)?data.warnings:(data.warnings=[]);
   const addWarning=message=>{if(message&&!warnings.includes(message))warnings.push(message);};
 
   // まず確定できた項目を反映し、1項目の未読で全入力を止めない。
-  academy.value=data.academy;
-  academy.dispatchEvent(new Event('change',{bubbles:true}));
-  job.value=data.job;
-  job.dispatchEvent(new Event('change',{bubbles:true}));
+  if(detectedAcademyValid){
+    academy.value=academyName;
+    academy.dispatchEvent(new Event('change',{bubbles:true}));
+    if(detectedJobValid){
+      job.value=jobName;
+      job.dispatchEvent(new Event('change',{bubbles:true}));
+    }else{
+      job.value='';
+      addWarning('ジョブを特定できなかったため、ジョブ依存の基本能力入力は保留しました。ジョブ選択後に読み取り値を反映します。');
+    }
+  }else{
+    addWarning('アカデミーを画像から特定できませんでした。経験点など読み取れた項目を入力し、アカデミーは確認してください。');
+  }
   if(VALID_ATTRIBUTES.has(data.attribute)){
     attribute.value=data.attribute;
     attribute.dispatchEvent(new Event('change',{bubbles:true}));
@@ -1936,17 +1971,22 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
   if(overLimit.length)addWarning('経験点が保持上限を超えている項目があります。経験点を確認してください。');
 
   let validBasicCount=0;
-  basicNames.forEach((n,i)=>{
-    basicHints[n]=0;
-    basicOwned[n]=false;
-    const value=data.basic?.[n];
-    const valid=Number.isInteger(value)&&value>=1&&value<=Number(row[i+2]);
-    const input=document.getElementById('basic_'+n);
-    if(input)input.value=valid?String(value):'';
-    if(valid)validBasicCount++;
-    applyBasicVisual(n);
-  });
-  if(validBasicCount<basicNames.length){
+  if(row&&data.dataScreens>0){
+    pendingPhotoBasics=null;
+    basicNames.forEach((n,i)=>{
+      basicHints[n]=0;
+      basicOwned[n]=false;
+      const value=data.basic?.[n];
+      const valid=Number.isInteger(value)&&value>=1&&value<=Number(row[i+2]);
+      const input=document.getElementById('basic_'+n);
+      if(input)input.value=valid?String(value):'';
+      if(valid)validBasicCount++;
+      applyBasicVisual(n);
+    });
+  }else if(data.dataScreens>0){
+    pendingPhotoBasics=data.basic||null;
+  }
+  if(row&&data.dataScreens>0&&validBasicCount<basicNames.length){
     // 項目名まで示した警告と、抽象的な「基本能力を一部...」を重複表示しない。
     const alreadyDetailed=warnings.some(message=>basicNames.some(name=>
       message.includes(name+'を画像比較で読み取れませんでした') ||
@@ -1955,12 +1995,12 @@ window.__PAWAADO_IMPORT_PHOTO__=data=>{
     if(!alreadyDetailed)addWarning('基本能力を一部読み取れませんでした。基本能力を確認してください。');
   }
 
-  if(data.job==='双剣士'||data.job==='オーブストライカー'){
+  if(data.dataScreens>0&&validJob&&(targetJob==='双剣士'||targetJob==='オーブストライカー')){
     // ジョブ専用「通常攻撃」は通常の特殊能力とは別枠で、画像から読んだLvを反映する。
     const dualLevel=Number(data.dualAttackLevel);
     window.__PAWAADO_SET_DUAL_ATTACK__?.(Number.isInteger(dualLevel)&&dualLevel>=1&&dualLevel<=6?dualLevel:1,0);
   }
-  applyRecognizedPhotoAbilities(data,{replace:true});
+  if(data.dataScreens>0)applyRecognizedPhotoAbilities(data,{replace:true});
   calcResultCache.clear();validateAllInline();
   document.getElementById('result').textContent='';
   document.dispatchEvent(new Event('change',{bubbles:true}));
