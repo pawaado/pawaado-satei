@@ -46,5 +46,5 @@ test('special abilities cannot change without attribute and calculator includes 
  assert(script.includes("return [academy.value,job.value,attribute.value,currentCalcMode()"));
  assert(script.includes("if(!hasAttribute()) errs.push('属性を選択してください。');"));
  assert(html.includes("['火属性','風属性','水属性'].includes(attribute.value)"));
- assert(script.includes('pendingPhotoAbilities={data,options:{replace}}'));
+ assert(script.includes('pendingPhotoAbilities=(needsAttribute||needsJob)?{data,options:{replace}}:null;'));
 });
