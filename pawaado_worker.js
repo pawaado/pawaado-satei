@@ -1379,7 +1379,8 @@ self.onmessage=async(event)=>{
     self.postMessage({
       type:'error',
       name:error?.name||'Error',
-      message:error?.message||'Worker内で原因不明のエラーが発生しました。'
+      message:error?.message||'Worker内で原因不明のエラーが発生しました。',
+      stack:error?.stack||null
     });
   }
 };

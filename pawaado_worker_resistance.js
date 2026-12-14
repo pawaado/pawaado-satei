@@ -304,7 +304,8 @@ function dynamicCandidateSkillGain(beforeBits,candidateBits,requiredBits,entry,i
     self.postMessage({
       type:'error',
       name:error?.name||'ResistancePatchError',
-      message:error?.message||String(error)
+      message:error?.message||String(error),
+      stack:error?.stack||null
     });
   });
 })();
