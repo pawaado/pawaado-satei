@@ -2,7 +2,7 @@
  * Worker-only runtime. UI/rendering and legacy optimizer code intentionally live outside this file.
  */
 self.window=self;
-importScripts('./data.js?v=20261204-compact-state', './skill_master.js?v=20261204-compact-state');
+importScripts('./data.js?v=20261214-skill-master-sync-1', './skill_master.js?v=20261214-skill-master-sync-1');
 
 const D=window.PAWAADO_DATA;
 const ACADEMY_MASTER=D.academyMaster||{academies:[]};
