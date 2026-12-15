@@ -910,20 +910,34 @@ function mixedCandidateActions(st,exp){
 }
 
 function mixedProjectedScore(st,exp,actions=null){
-  const candidates=actions||mixedCandidateActions(st,exp);
-  const remain=[
-    exp[0]-st.cost[0],exp[1]-st.cost[1],exp[2]-st.cost[2],
-    exp[3]-st.cost[3],exp[4]-st.cost[4]
-  ];
+  // Forecast against a private, progressively updated state. Reusing the original
+  // candidate list after selecting an action can count mutually exclusive skills,
+  // stale basic-level increments, or candidates whose category slot is now owned.
+  let projected=st;
+  let candidates=actions||mixedCandidateActions(projected,exp);
   let bonus=0,used=0;
-  for(const op of candidates){
-    if(used>=10) break;
-    if(op.hpPriorityPenalty) continue;
-    if(op.cost[0]>remain[0]||op.cost[1]>remain[1]||op.cost[2]>remain[2]||
-       op.cost[3]>remain[3]||op.cost[4]>remain[4]) continue;
-    for(let i=0;i<5;i++) remain[i]-=op.cost[i];
-    bonus+=Number(op.gain||0);
+  while(used<10&&candidates.length){
+    let selected=null;
+    for(const op of candidates){
+      if(op.hpPriorityPenalty) continue;
+      const remain=projected.cost.map((value,i)=>exp[i]-value);
+      if(op.cost.some((value,i)=>value>remain[i])) continue;
+      selected=op;
+      break;
+    }
+    if(!selected) break;
+    const next=mixedApplyAction(projected,selected);
+    // Defensive progress guard: malformed zero-cost actions must not loop forever.
+    if(next===projected||next.cost.every((value,i)=>value===projected.cost[i])&&
+       next.score===projected.score&&next.levels.every((value,i)=>value===projected.levels[i])&&
+       next.bits===projected.bits&&next.candidateBits===projected.candidateBits&&
+       next.dualLevel===projected.dualLevel) break;
+    projected=next;
+    bonus+=Number(selected.gain||0);
     used++;
+    // mixedApplyAction clears its action cache; regenerate from the updated levels,
+    // exclusion bits, candidate levels/category owners, HP and remaining experience.
+    candidates=mixedCandidateActions(projected,exp);
   }
   return Number(st.score||0)+bonus;
 }
