@@ -1,5 +1,7 @@
 name: Experimental beam sweep
 on:
+  push:
+    branches: ['experiment/stateful-forecast-v9']
   pull_request:
     paths: ['scripts/beam-sweep.cjs','.github/workflows/beam-sweep.yml']
   workflow_dispatch:
