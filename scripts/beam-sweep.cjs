@@ -245,7 +245,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
   if(mode.startsWith('rescue-')||mode.startsWith('lean-rescue-')){
     const lean=mode.startsWith('lean-');
     const count=Number(mode.split('-').at(-1));
-    text=patchWorker(text,lean?'joint-fixed3800+forecast+branch+memo':'joint-fixed3800+forecast+branch+resources+memo+stop');
+    text=patchWorker(text,lean?'joint-fixed3800+branch+memo':'joint-fixed3800+branch+resources+memo+stop');
     // Rescue ranking must use the same exclusion- and resistance-aware forecast as the active comparison.
     const preciseBase='joint-fixed3800+forecast+branch+resources+memo+stop';
     // conflict-resforecast must retain an explicit forecast base: an empty suffix
