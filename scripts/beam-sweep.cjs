@@ -284,7 +284,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     // factor-* replaces mixedProjectedScore below with its own stateful rollout.
     // The legacy resources source patch is both redundant here and incompatible
     // with the current Worker declaration (let candidates over projected state).
-    text=patchWorker(text,'joint-fixed3800+forecast+branch+memo+stop');
+    text=patchWorker(text,'joint-fixed3800+branch+memo+stop');
     const start=text.indexOf('function mixedProjectedScore(st,exp,actions=null){');
     const end=text.indexOf('\nfunction mixedPrune',start);
     if(start<0||end<0)throw Error('factor anchor');
