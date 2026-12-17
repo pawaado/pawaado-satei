@@ -249,7 +249,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const count=Number(mode.split('-').at(-1));
     text=patchWorker(text,lean?'joint-fixed3800+branch+memo':'joint-fixed3800+branch+resources+memo+stop');
     // Rescue ranking must use the same exclusion- and resistance-aware forecast as the active comparison.
-    const preciseBase='joint-fixed3800+branch+resources+memo+stop';
+    const preciseBase='joint-fixed3800+branch+memo+stop';
     // conflict-resforecast must retain an explicit forecast base: an empty suffix
     // makes resforecast patch the unmodified worker and its candidates-loop anchor is absent.
     // The live projected evaluator updates the full state and regenerates legal actions after every pick.
