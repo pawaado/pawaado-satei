@@ -212,7 +212,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     // own uniquely scoped declaration and gain update.
     const scanText=maskJavaScriptNonCode(text);
     const firstStart=scanText.indexOf('function mixedProjectedScore(st,exp,actions=null){');
-    const pruneEnd=scanText.indexOf('\\nfunction mixedPrune',firstStart);
+    const pruneEnd=scanText.indexOf(String.fromCharCode(10)+'function mixedPrune',firstStart);
     if(firstStart<0||pruneEnd<0)throw Error('resforecast function scope anchor');
     const starts=[...scanText.slice(0,pruneEnd).matchAll(/function mixedProjectedScore\\(st,exp,actions=null\\)\\{/g)].map(m=>m.index);
     if(starts.length<1)throw Error('resforecast evaluator count: 0');
