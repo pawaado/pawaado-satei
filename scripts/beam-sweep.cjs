@@ -225,7 +225,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
       "}",
       "resMask|=mask;resBits=nextBits;resCandidateBits=nextCandidateBits;resLevels=nextLevels;",
       "bonus+=gain;"
-    ].join('\\n'),'bonus calculation');
+    ].join(String.fromCharCode(10)),'bonus calculation');
     text=text.slice(0,fnStart)+fnBody+text.slice(fnEnd);
     return text;
   }
