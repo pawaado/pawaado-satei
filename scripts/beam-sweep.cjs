@@ -209,21 +209,23 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const initLineStart=fnBody.lastIndexOf('\n',initMatches[0].index)+1;
     const initIndent=fnBody.slice(initLineStart,initMatches[0].index);
     fnBody=fnBody.slice(0,initAt)+'\n'+initIndent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+fnBody.slice(initAt);
-    replaceScoped(/^([ \t]*)bonus\+=Number\(op\.gain\|\|0\);/gm,indent=>indent+`let gain=Number(op.gain||0);
-    const mask=forecastResistanceMask(op);
-    if(mask){
-      const nextBits=resBits|bits,nextCandidateBits=resCandidateBits|(op.candidateBit||0n);
-      const nextLevels=entry==null?resLevels:{...resLevels,[entry]:op.candidateLevel};
-      if((mask&resMask)!==0n){
-        const baseBits=st.bits||0n,baseCB=st.candidateBits||0n,baseLevels=st.candidateLevels||{};
-        const baseNextLevels=entry==null?baseLevels:{...baseLevels,[entry]:op.candidateLevel};
-        const nominal=resistanceScoreForBits(baseBits|bits,baseCB|(op.candidateBit||0n),baseNextLevels)-resistanceScoreForBits(baseBits,baseCB,baseLevels);
-        const actual=resistanceScoreForBits(nextBits,nextCandidateBits,nextLevels)-resistanceScoreForBits(resBits,resCandidateBits,resLevels);
-        gain+=actual-nominal;
-      }
-      resMask|=mask;resBits=nextBits;resCandidateBits=nextCandidateBits;resLevels=nextLevels;
-    }
-    bonus+=gain;`,'bonus calculation');
+    replaceScoped(/^([ \\t]*)bonus\\+=Number\\(selected\\.gain\\|\\|0\\);/gm,indent=>indent+[
+      "let gain=Number(selected.gain||0);",
+      "const bits=selected.bits??specialItemsBits(selected.items);",
+      "const entry=selected.kind==='candidate'?selected.candidateEntryId:null;",
+      "const mask=forecastResistanceMask(selected);",
+      "const nextBits=resBits|bits,nextCandidateBits=resCandidateBits|(selected.candidateBit||0n);",
+      "const nextLevels=entry==null?resLevels:{...resLevels,[entry]:selected.candidateLevel};",
+      "if(mask&&(mask&resMask)!==0n){",
+      "  const baseBits=st.bits||0n,baseCB=st.candidateBits||0n,baseLevels=st.candidateLevels||{};",
+      "  const baseNextLevels=entry==null?baseLevels:{...baseLevels,[entry]:selected.candidateLevel};",
+      "  const nominal=resistanceScoreForBits(baseBits|bits,baseCB|(selected.candidateBit||0n),baseNextLevels)-resistanceScoreForBits(baseBits,baseCB,baseLevels);",
+      "  const actual=resistanceScoreForBits(nextBits,nextCandidateBits,nextLevels)-resistanceScoreForBits(resBits,resCandidateBits,resLevels);",
+      "  gain+=actual-nominal;",
+      "}",
+      "resMask|=mask;resBits=nextBits;resCandidateBits=nextCandidateBits;resLevels=nextLevels;",
+      "bonus+=gain;"
+    ].join('\\n'),'bonus calculation');
     text=text.slice(0,fnStart)+fnBody+text.slice(fnEnd);
     return text;
   }
