@@ -79,16 +79,16 @@ for(let i=0;i<6;i++){
 // match declarations embedded in replacement strings, templates, or comments.
 function maskJavaScriptNonCode(source){
   const out=source.split('');
-  const blank=(i)=>{if(out[i]!=='\\n'&&out[i]!=='\\r')out[i]=' ';};
+  const blank=(i)=>{if(out[i]!=='\n'&&out[i]!=='\r')out[i]=' ';};
   let state='code',quote='',escaped=false;
   for(let i=0;i<source.length;i++){
     const c=source[i],n=source[i+1];
-    if(state==='line'){blank(i);if(c==='\\n')state='code';continue;}
+    if(state==='line'){blank(i);if(c==='\n')state='code';continue;}
     if(state==='block'){blank(i);if(c==='*'&&n==='/'){blank(i+1);i++;state='code';}continue;}
     if(state==='string'){
       blank(i);
       if(escaped){escaped=false;continue;}
-      if(c==='\\\\'){escaped=true;continue;}
+      if(c==='\\'){escaped=true;continue;}
       if(c===quote)state='code';
       continue;
     }
@@ -106,6 +106,10 @@ function maskJavaScriptNonCode(source){
   }
   return out.join('');
 }
+const maskFixture='const template = `let bonus=0,used=0;`;\n// let bonus=0,used=0;\nlet bonus=0,used=0;\n';
+const maskedFixture=maskJavaScriptNonCode(maskFixture);
+assert.equal(maskedFixture.split('\n').length,maskFixture.split('\n').length,'masking must preserve physical line boundaries');
+assert.equal([...maskedFixture.matchAll(/^\\s*let bonus=0,used=0;\\s*$/gm)].length,1,'masking must retain executable declarations only');
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
   if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')){
