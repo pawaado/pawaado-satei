@@ -252,7 +252,19 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const preciseBase='joint-fixed3800+branch+resources+memo+stop';
     // conflict-resforecast must retain an explicit forecast base: an empty suffix
     // makes resforecast patch the unmodified worker and its candidates-loop anchor is absent.
-    const precise=patchWorker(read('pawaado_worker.js'),'conflict-resforecast-'+preciseBase);
+    // The live projected evaluator updates the full state and regenerates legal actions after every pick.
+    // Its canonical candidate builders already enforce mutual-exclusion bits, required levels,
+    // lower/upper prerequisites, and category ownership. The legacy conflict wrapper expects
+    // a stale-list forecast declaration and must not be layered over this stateful evaluator.
+    const precise=patchWorker(read('pawaado_worker.js'),'resforecast-'+preciseBase);
+    const exclusionContracts=[
+      'if((active&t.blockMask)!==EMPTY_BITS)continue;',
+      'if((requiredBits&workerExcludedSpecialBits)!==0n||(requiredBits&conflictBitsFor(st.bits??0n))!==0n)return null;',
+      "st.candidateCategoryOwners?.[category]!==undefined",
+      'candidates=mixedCandidateActions(projected,exp);'
+    ];
+    for(const contract of exclusionContracts)if(!precise.includes(contract))throw Error('rescue precise exclusion contract missing: '+contract);
+    new vm.Script(precise,{filename:'rescue-precise-generated-worker.js'});
     const helperStart=precise.indexOf('const forecastResistanceMeta=new WeakMap();');
     const a=precise.indexOf('function mixedProjectedScore(st,exp,actions=null){'),b=precise.indexOf('\nfunction mixedPrune',a);
     if(helperStart<0||a<helperStart||b<0)throw Error('rescue precise helper extraction anchor');
