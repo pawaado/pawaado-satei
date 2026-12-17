@@ -95,7 +95,7 @@ function maskJavaScriptNonCode(source){
     if(state==='template'){
       blank(i);
       if(escaped){escaped=false;continue;}
-      if(c==='\\\\'){escaped=true;continue;}
+      if(c==='\\'){escaped=true;continue;}
       if(c==='\x60')state='code';
       continue;
     }
@@ -106,10 +106,12 @@ function maskJavaScriptNonCode(source){
   }
   return out.join('');
 }
-const maskFixture='const template = `let bonus=0,used=0;`;\n// let bonus=0,used=0;\nlet bonus=0,used=0;\n';
+const maskFixture='const template = `function mixedProjectedScore(st,exp,actions=null){\\nlet bonus=0,used=0;\\n}`;\\n// function mixedProjectedScore(st,exp,actions=null){\\nlet bonus=0,used=0;\\n}\\nfunction mixedProjectedScore(st,exp,actions=null){\\nlet bonus=0,used=0;\\n';
 const maskedFixture=maskJavaScriptNonCode(maskFixture);
-assert.equal(maskedFixture.split('\n').length,maskFixture.split('\n').length,'masking must preserve physical line boundaries');
-assert.equal([...maskedFixture.matchAll(/^\s*let bonus=0,used=0;\s*$/gm)].length,1,'masking must retain executable declarations only');
+assert.equal(maskedFixture.length,maskFixture.length,'masking must preserve source offsets');
+assert.equal(maskedFixture.split('\\n').length,maskFixture.split('\\n').length,'masking must preserve physical line boundaries');
+assert.equal([...maskedFixture.matchAll(/^\\s*let bonus=0,used=0;\\s*$/gm)].length,1,'masking must retain executable declarations only');
+assert.equal([...maskedFixture.matchAll(/function mixedProjectedScore\\(st,exp,actions=null\\)\\{/g)].length,1,'masking must ignore function signatures in template and comments');
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
   if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')){
@@ -208,9 +210,11 @@ function mixedProjectedScore(st,exp,actions=null){`);
     // Rescue composition embeds a second evaluator copy before mixedPrune; both
     // evaluators must receive identical accounting, while each function gets its
     // own uniquely scoped declaration and gain update.
-    const pruneEnd=text.indexOf('\nfunction mixedPrune',text.indexOf('function mixedProjectedScore(st,exp,actions=null){'));
-    if(pruneEnd<0)throw Error('resforecast function scope anchor');
-    const starts=[...text.slice(0,pruneEnd).matchAll(/function mixedProjectedScore\(st,exp,actions=null\)\{/g)].map(m=>m.index);
+    const scanText=maskJavaScriptNonCode(text);
+    const firstStart=scanText.indexOf('function mixedProjectedScore(st,exp,actions=null){');
+    const pruneEnd=scanText.indexOf('\\nfunction mixedPrune',firstStart);
+    if(firstStart<0||pruneEnd<0)throw Error('resforecast function scope anchor');
+    const starts=[...scanText.slice(0,pruneEnd).matchAll(/function mixedProjectedScore\\(st,exp,actions=null\\)\\{/g)].map(m=>m.index);
     if(starts.length<1)throw Error('resforecast evaluator count: 0');
     const initPattern=/^[ \t]*let bonus=0,used=0(?:,forecastBits=0n,forecastLevels=new Set\(\),forecastEntries=new Set\(\),forecastCategories=new Set\(\))?;[ \t]*$/gm;
     const initFixture="  let bonus=0,"+"used=0;\n  text.replace('let bonus=0,used=0;','let bonus=0,used=0;');";
