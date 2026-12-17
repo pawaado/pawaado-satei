@@ -169,64 +169,53 @@ function forecastResistanceMask(op){
   forecastResistanceMeta.set(op,mask);return mask;
 }
 function mixedProjectedScore(st,exp,actions=null){`);
-    // Scope every anchor to mixedProjectedScore. The rescue evaluator deliberately
-    // embeds a second copy of this function, so global replace() is ambiguous.
-    const fnStart=text.indexOf('function mixedProjectedScore(st,exp,actions=null){');
-    const pruneEnd=text.indexOf('\nfunction mixedPrune',fnStart);
-    // Rescue modes splice a second forecast evaluator before mixedPrune. Keep
-    // the resistance patch scoped to the original evaluator, not that helper.
-    const nestedForecast=text.indexOf('const forecastResistanceMeta=new WeakMap();',fnStart+1);
-    const fnEnd=nestedForecast>=0&&nestedForecast<pruneEnd
-      ? text.lastIndexOf('\n',nestedForecast)
-      : pruneEnd;
-    if(fnStart<0||pruneEnd<0||fnEnd<0)throw Error('resforecast function scope anchor');
-    let fnBody=text.slice(fnStart,fnEnd);
-    const replaceScoped=(pattern,makeReplacement,label)=>{
-      const matches=[...fnBody.matchAll(pattern)];
-      if(matches.length!==1)throw Error('resforecast scoped anchor '+label+': expected 1, got '+matches.length);
-      fnBody=fnBody.replace(pattern,(_,indent)=>makeReplacement(indent));
-    };
-    // Explicitly exercise missing, unique, and duplicate-anchor behavior.
-    const uniqueAnchor=(source,pattern)=>{const m=[...source.matchAll(pattern)];if(m.length!==1)throw Error('anchor count '+m.length);return source.replace(pattern,'$1X');};
-    assert.throws(()=>uniqueAnchor('',/^(\s*)TARGET$/gm),/anchor count 0/);
-    assert.equal(uniqueAnchor('  TARGET',/^(\s*)TARGET$/gm),'  X');
-    assert.throws(()=>uniqueAnchor(' TARGET\n TARGET',/^(\s*)TARGET$/gm),/anchor count 2/);
-    // conflict+forecast composition may extend the same declaration before
-    // resistance forecasting is applied. Accept either exact legal form.
+    // Apply resistance accounting independently to every projected evaluator.
+    // Rescue composition embeds a second evaluator copy before mixedPrune; both
+    // evaluators must receive identical accounting, while each function gets its
+    // own uniquely scoped declaration and gain update.
+    const pruneEnd=text.indexOf('\nfunction mixedPrune',text.indexOf('function mixedProjectedScore(st,exp,actions=null){'));
+    if(pruneEnd<0)throw Error('resforecast function scope anchor');
+    const starts=[...text.slice(0,pruneEnd).matchAll(/function mixedProjectedScore\(st,exp,actions=null\)\{/g)].map(m=>m.index);
+    if(starts.length<1)throw Error('resforecast evaluator count: 0');
     const initPattern=/^[ \t]*let bonus=0,used=0(?:,forecastBits=0n,forecastLevels=new Set\(\),forecastEntries=new Set\(\),forecastCategories=new Set\(\))?;[ \t]*$/gm;
     const initFixture="  let bonus=0,"+"used=0;\n  text.replace('let bonus=0,used=0;','let bonus=0,used=0;');";
     assert.equal([...initFixture.matchAll(initPattern)].length,1,'ignore declaration text inside replace string literals');
-    const initMatches=[...fnBody.matchAll(initPattern)];
-    if(initMatches.length!==1){
-      const diagnostic=initMatches.map(m=>{
-        const line=fnBody.lastIndexOf('\n',m.index)+1;
-        const lineNo=fnBody.slice(0,line).split('\n').length;
-        return {offset:m.index,line:lineNo,context:fnBody.slice(Math.max(0,m.index-180),Math.min(fnBody.length,m.index+m[0].length+180))};
-      });
-      throw Error('resforecast initialization declaration count: '+JSON.stringify({count:initMatches.length,matches:diagnostic}));
+    const bodies=[];
+    for(let i=0;i<starts.length;i++){
+      const a=starts[i],b=i+1<starts.length?starts[i+1]:pruneEnd;
+      let body=text.slice(a,b);
+      const replaceScoped=(pattern,makeReplacement,label)=>{
+        const matches=[...body.matchAll(pattern)];
+        if(matches.length!==1)throw Error('resforecast scoped anchor '+label+': expected 1, got '+matches.length);
+        body=body.replace(pattern,(_,indent)=>makeReplacement(indent));
+      };
+      const initMatches=[...body.matchAll(initPattern)];
+      if(initMatches.length!==1)throw Error('resforecast initialization declaration count in evaluator '+i+': '+initMatches.length);
+      const initAt=initMatches[0].index+initMatches[0][0].length;
+      const lineStart=body.lastIndexOf('\n',initMatches[0].index)+1;
+      const indent=body.slice(lineStart,initMatches[0].index);
+      body=body.slice(0,initAt)+'\n'+indent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+body.slice(initAt);
+      replaceScoped(/^([ \t]*)bonus\+=Number\(selected\.gain\|\|0\);/gm,indent=>indent+[
+        "let gain=Number(selected.gain||0);",
+        "const bits=selected.bits??specialItemsBits(selected.items);",
+        "const entry=selected.kind==='candidate'?selected.candidateEntryId:null;",
+        "const mask=forecastResistanceMask(selected);",
+        "const nextBits=resBits|bits,nextCandidateBits=resCandidateBits|(selected.candidateBit||0n);",
+        "const nextLevels=entry==null?resLevels:{...resLevels,[entry]:selected.candidateLevel};",
+        "if(mask&&(mask&resMask)!==0n){",
+        "  const baseBits=st.bits||0n,baseCB=st.candidateBits||0n,baseLevels=st.candidateLevels||{};",
+        "  const baseNextLevels=entry==null?baseLevels:{...baseLevels,[entry]:selected.candidateLevel};",
+        "  const nominal=resistanceScoreForBits(baseBits|bits,baseCB|(selected.candidateBit||0n),baseNextLevels)-resistanceScoreForBits(baseBits,baseCB,baseLevels);",
+        "  const actual=resistanceScoreForBits(nextBits,nextCandidateBits,nextLevels)-resistanceScoreForBits(resBits,resCandidateBits,resLevels);",
+        "  gain+=actual-nominal;",
+        "}",
+        "resMask|=mask;resBits=nextBits;resCandidateBits=nextCandidateBits;resLevels=nextLevels;",
+        "bonus+=gain;"
+      ].join(String.fromCharCode(10)),'bonus calculation');
+      bodies.push({a,b,body});
     }
-    const initAt=initMatches[0].index+initMatches[0][0].length;
-    const initLineStart=fnBody.lastIndexOf('\n',initMatches[0].index)+1;
-    const initIndent=fnBody.slice(initLineStart,initMatches[0].index);
-    fnBody=fnBody.slice(0,initAt)+'\n'+initIndent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+fnBody.slice(initAt);
-    replaceScoped(/^([ \t]*)bonus\+=Number\(selected\.gain\|\|0\);/gm,indent=>indent+[
-      "let gain=Number(selected.gain||0);",
-      "const bits=selected.bits??specialItemsBits(selected.items);",
-      "const entry=selected.kind==='candidate'?selected.candidateEntryId:null;",
-      "const mask=forecastResistanceMask(selected);",
-      "const nextBits=resBits|bits,nextCandidateBits=resCandidateBits|(selected.candidateBit||0n);",
-      "const nextLevels=entry==null?resLevels:{...resLevels,[entry]:selected.candidateLevel};",
-      "if(mask&&(mask&resMask)!==0n){",
-      "  const baseBits=st.bits||0n,baseCB=st.candidateBits||0n,baseLevels=st.candidateLevels||{};",
-      "  const baseNextLevels=entry==null?baseLevels:{...baseLevels,[entry]:selected.candidateLevel};",
-      "  const nominal=resistanceScoreForBits(baseBits|bits,baseCB|(selected.candidateBit||0n),baseNextLevels)-resistanceScoreForBits(baseBits,baseCB,baseLevels);",
-      "  const actual=resistanceScoreForBits(nextBits,nextCandidateBits,nextLevels)-resistanceScoreForBits(resBits,resCandidateBits,resLevels);",
-      "  gain+=actual-nominal;",
-      "}",
-      "resMask|=mask;resBits=nextBits;resCandidateBits=nextCandidateBits;resLevels=nextLevels;",
-      "bonus+=gain;"
-    ].join(String.fromCharCode(10)),'bonus calculation');
-    text=text.slice(0,fnStart)+fnBody+text.slice(fnEnd);
+    for(let i=bodies.length-1;i>=0;i--){const x=bodies[i];text=text.slice(0,x.a)+x.body+text.slice(x.b);}
+
     return text;
   }
   if(mode.startsWith('singlehp-')){
