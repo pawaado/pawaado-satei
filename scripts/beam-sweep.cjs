@@ -75,6 +75,37 @@ for(let i=0;i<6;i++){
   const exp=Array.from({length:5},()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return 300+seed%1701;});
   cases.push({...fixed,id:'seeded-'+i,exp,values:[70,55,75,65,65,65]});
 }
+// Preserve offsets/newlines while masking non-code text so patch anchors never
+// match declarations embedded in replacement strings, templates, or comments.
+function maskJavaScriptNonCode(source){
+  const out=source.split('');
+  const blank=(i)=>{if(out[i]!=='\\n'&&out[i]!=='\\r')out[i]=' ';};
+  let state='code',quote='',escaped=false;
+  for(let i=0;i<source.length;i++){
+    const c=source[i],n=source[i+1];
+    if(state==='line'){blank(i);if(c==='\\n')state='code';continue;}
+    if(state==='block'){blank(i);if(c==='*'&&n==='/'){blank(i+1);i++;state='code';}continue;}
+    if(state==='string'){
+      blank(i);
+      if(escaped){escaped=false;continue;}
+      if(c==='\\\\'){escaped=true;continue;}
+      if(c===quote)state='code';
+      continue;
+    }
+    if(state==='template'){
+      blank(i);
+      if(escaped){escaped=false;continue;}
+      if(c==='\\\\'){escaped=true;continue;}
+      if(c==='\x60')state='code';
+      continue;
+    }
+    if(c==='/'&&n==='/'){blank(i);blank(i+1);i++;state='line';continue;}
+    if(c==='/'&&n==='*'){blank(i);blank(i+1);i++;state='block';continue;}
+    if(c==="'"||c==='"'){quote=c;state='string';blank(i);continue;}
+    if(c==='\x60'){state='template';blank(i);continue;}
+  }
+  return out.join('');
+}
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
   if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')){
@@ -185,11 +216,14 @@ function mixedProjectedScore(st,exp,actions=null){`);
       const a=starts[i],b=i+1<starts.length?starts[i+1]:pruneEnd;
       let body=text.slice(a,b);
       const replaceScoped=(pattern,makeReplacement,label)=>{
-        const matches=[...body.matchAll(pattern)];
+        const code=maskJavaScriptNonCode(body);
+        const matches=[...code.matchAll(pattern)];
         if(matches.length!==1)throw Error('resforecast scoped anchor '+label+': expected 1, got '+matches.length);
-        body=body.replace(pattern,(_,indent)=>makeReplacement(indent));
+        const match=matches[0],replacement=makeReplacement(match[1]);
+        body=body.slice(0,match.index)+replacement+body.slice(match.index+match[0].length);
       };
-      const initMatches=[...body.matchAll(initPattern)];
+      const codeBody=maskJavaScriptNonCode(body);
+      const initMatches=[...codeBody.matchAll(initPattern)];
       if(initMatches.length!==1)throw Error('resforecast initialization declaration count in evaluator '+i+': '+initMatches.length);
       const initAt=initMatches[0].index+initMatches[0][0].length;
       const lineStart=body.lastIndexOf('\n',initMatches[0].index)+1;
