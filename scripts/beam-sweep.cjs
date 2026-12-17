@@ -209,7 +209,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const initLineStart=fnBody.lastIndexOf('\n',initMatches[0].index)+1;
     const initIndent=fnBody.slice(initLineStart,initMatches[0].index);
     fnBody=fnBody.slice(0,initAt)+'\n'+initIndent+'let resMask=0n,resBits=st.bits||0n,resCandidateBits=st.candidateBits||0n,resLevels=st.candidateLevels||{};'+fnBody.slice(initAt);
-    replaceScoped(/^([ \\t]*)bonus\\+=Number\\(selected\\.gain\\|\\|0\\);/gm,indent=>indent+[
+    replaceScoped(/^([ \t]*)bonus\+=Number\(selected\.gain\|\|0\);/gm,indent=>indent+[
       "let gain=Number(selected.gain||0);",
       "const bits=selected.bits??specialItemsBits(selected.items);",
       "const entry=selected.kind==='candidate'?selected.candidateEntryId:null;",
