@@ -366,7 +366,11 @@ function mixedProjectedScore(st,exp,actions=null){`);
     }
     if(has('forecast')||has('resources')){
       if(has('resources')){
-        replace('let candidates=actions||mixedCandidateActions(st,exp);',
+        replace('let candidates=actions||mixedCandidateActions(projected,exp);
+  const raw=candidates;
+  const rem=exp.map((n,i)=>Math.max(0,n-projected.cost[i]));
+  const weights=rem.map((n,i)=>1+2*(1-n/Math.max(1,exp[i])));
+  candidates=raw.map((op,i)=>({op,i,value:Number(op.gain||0)/Math.max(1,op.cost.reduce((sum,n,j)=>sum+n*weights[j],0))})).sort((a,b)=>b.value-a.value||a.i-b.i).map(x=>x.op);',
           'const raw=actions||mixedCandidateActions(st,exp);\n  const rem=exp.map((n,i)=>Math.max(0,n-st.cost[i]));\n  const weights=rem.map((n,i)=>1+2*(1-n/Math.max(1,exp[i])));\n  const candidates=raw.map((op,i)=>({op,i,value:Number(op.gain||0)/Math.max(1,op.cost.reduce((sum,n,j)=>sum+n*weights[j],0))})).sort((a,b)=>b.value-a.value||a.i-b.i).map(x=>x.op);');
       }
       if(has('forecast')){
