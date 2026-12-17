@@ -106,7 +106,7 @@ function maskJavaScriptNonCode(source){
   }
   return out.join('');
 }
-const maskFixture='const template = \`function mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n}\`;\n// function mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n}\nfunction mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n';
+const maskFixture='const template = \`function mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n}\`;\n// function mixedProjectedScore(st,exp,actions=null){ let bonus=0,used=0; }\nfunction mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n';
 const maskedFixture=maskJavaScriptNonCode(maskFixture);
 assert.equal(maskedFixture.length,maskFixture.length,'masking must preserve source offsets');
 assert.equal(maskedFixture.split('\n').length,maskFixture.split('\n').length,'masking must preserve physical line boundaries');
