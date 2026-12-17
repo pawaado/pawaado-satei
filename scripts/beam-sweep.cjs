@@ -394,7 +394,7 @@ function mixedProjectedScore(st,exp,actions=null){`);
       replace('function mixedProjectedScore(st,exp,actions=null){',
         'const experimentalProjectionMemo=new Map();\nfunction mixedProjectedScore(st,exp,actions=null){\n  const memoKey=JSON.stringify([mixedStateKey(st),st.score,st.life,st.usedCost,st.candidateCategoryOwners||{},exp]);\n  if(experimentalProjectionMemo.has(memoKey))return experimentalProjectionMemo.get(memoKey);');
       replace('  return Number(st.score||0)+bonus;\n}\n\nfunction mixedPrune',
-        '  const projected=Number(st.score||0)+bonus;\n  if(experimentalProjectionMemo.size>=24000)experimentalProjectionMemo.clear();\n  experimentalProjectionMemo.set(memoKey,projected);return projected;\n}\n\nfunction mixedPrune');
+        '  const forecastValue=Number(st.score||0)+bonus;\n  if(experimentalProjectionMemo.size>=24000)experimentalProjectionMemo.clear();\n  experimentalProjectionMemo.set(memoKey,forecastValue);return forecastValue;\n}\n\nfunction mixedPrune');
     }
     if(has('stop')){
       replace('  for(let step=0;step<MIXED_MAX_STEPS;step++){\n    const next=new Map();',
