@@ -107,6 +107,19 @@ function maskJavaScriptNonCode(source){
   return out.join('');
 }
 const evaluatorStartPattern=/function mixedProjectedScore\(st,exp,actions=null\)\{/g;
+function findFunctionEndOffset(code,start){
+  const open=code.indexOf('{',start);
+  if(open<0)throw Error('function body opening brace missing');
+  let depth=0;
+  for(let i=open;i<code.length;i++){
+    if(code[i]==='{')depth++;
+    else if(code[i]==='}'&&(depth--,depth===0))return i+1;
+  }
+  throw Error('function body closing brace missing');
+}
+const braceFixture='function outer(){\n const x={a:{b:1}};\n const s="}";\n // }\n function inner(){return {c:2};}\n return x;\n}\nfunction next(){}';
+const braceFixtureMasked=maskJavaScriptNonCode(braceFixture);
+assert.equal(findFunctionEndOffset(braceFixtureMasked,0),braceFixture.indexOf('\nfunction next'),'function scope must stop at its balanced closing brace');
 const maskFixture='const template = \`function mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n}\`;\n// function mixedProjectedScore(st,exp,actions=null){ let bonus=0,used=0; }\nfunction mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n';
 const maskedFixture=maskJavaScriptNonCode(maskFixture);
 assert.equal(maskedFixture.length,maskFixture.length,'masking must preserve source offsets');
@@ -224,7 +237,8 @@ function mixedProjectedScore(st,exp,actions=null){`);
     assert.equal([...initFixture.matchAll(initPattern)].length,1,'ignore declaration text inside replace string literals');
     const bodies=[];
     for(let i=0;i<starts.length;i++){
-      const a=starts[i],b=i+1<starts.length?starts[i+1]:pruneEnd;
+      const a=starts[i],b=findFunctionEndOffset(scanText,a);
+      if(b>pruneEnd)throw Error('resforecast evaluator scope crosses mixedPrune boundary');
       let body=text.slice(a,b);
       const replaceScoped=(pattern,makeReplacement,label)=>{
         const code=maskJavaScriptNonCode(body);
