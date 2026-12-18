@@ -133,18 +133,20 @@ function patchWorker(text,mode){
   // Isolate a longer forecast horizon to test whether the 10-action rollout
   // truncates the known incumbent continuation. Only the copied precise evaluator
   // is extended; the production Worker and ordinary beam ranking remain unchanged.
-  if(mode.startsWith('h20-')){
+  if(mode.startsWith('h15-')||mode.startsWith('h20-')){
+    const horizon=Number(mode.slice(1,3));
+    assert([15,20].includes(horizon),'unsupported forecast horizon');
     text=patchWorker(text,mode.slice(4));
     const masked=maskJavaScriptNonCode(text);
     const start=masked.indexOf('function experimentalPrecise(st,exp,actions=null){');
-    if(start<0)throw Error('h20 experimentalPrecise anchor');
+    if(start<0)throw Error('horizon experimentalPrecise anchor');
     const end=findFunctionEndOffset(masked,start);
-    if(end<0)throw Error('h20 experimentalPrecise end');
+    if(end<0)throw Error('horizon experimentalPrecise end');
     const body=text.slice(start,end);
     if(body.split('while(used<10&&candidates.length){').length!==2)
-      throw Error('h20 expected exactly one 10-action forecast loop');
-    text=text.slice(0,start)+body.replace('while(used<10&&candidates.length){','while(used<20&&candidates.length){')+text.slice(end);
-    new vm.Script(text,{filename:'h20-generated-worker.js'});
+      throw Error('horizon expected exactly one 10-action forecast loop');
+    text=text.slice(0,start)+body.replace('while(used<10&&candidates.length){',`while(used<${horizon}&&candidates.length){`)+text.slice(end);
+    new vm.Script(text,{filename:'horizon-'+horizon+'-generated-worker.js'});
     return text;
   }
   if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')||mode.startsWith('phase6-')){
@@ -622,7 +624,7 @@ async function main(){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const phaseBoth='phase4-resforecast-singlehp-'+G;
-      const priestDiagnostics=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new'].includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G,'h20-conflict-phase6-resforecast-singlehp-'+G]:[];
+      const priestDiagnostics=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new'].includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G,'h15-conflict-phase6-resforecast-singlehp-'+G,'h20-conflict-phase6-resforecast-singlehp-'+G]:[];
       const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth,'conflict-phase5-resforecast-singlehp-'+G,'conflict-phase5d-resforecast-singlehp-'+G,...priestDiagnostics];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
@@ -632,7 +634,7 @@ async function main(){
       assert.deepEqual(reference.result,rows.fixed7600.result,'fixed7600 reference replay changed result');
       const keys=reference.trace.path.map(st=>st.key);
       const comparisons={};
-      for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-')||m.startsWith('conflict-phase5-')||m.startsWith('conflict-phase5d-')||m.startsWith('h20-'))){
+      for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-')||m.startsWith('conflict-phase5-')||m.startsWith('conflict-phase5d-')||(m.startsWith('h15-')||m.startsWith('h20-')))){
         const gap=rows.fixed7600.result.score-rows[mode].result.score;
         if(gap<1e-7)continue;
         const probe=await run('',s,mode,keys);
