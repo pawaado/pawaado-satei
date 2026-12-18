@@ -112,6 +112,8 @@ assert.equal(maskedFixture.length,maskFixture.length,'masking must preserve sour
 assert.equal(maskedFixture.split('\n').length,maskFixture.split('\n').length,'masking must preserve physical line boundaries');
 assert.equal([...maskedFixture.matchAll(/^\s*let bonus=0,used=0;\s*$/gm)].length,1,'masking must retain executable declarations only');
 assert.equal([...maskedFixture.matchAll(/function mixedProjectedScore\(st,exp,actions=null\)\{/g)].length,1,'masking must ignore function signatures in template and comments');
+const evaluatorSignatureFixture='function mixedProjectedScore(st,exp,actions=null){';
+assert.equal([...maskJavaScriptNonCode(evaluatorSignatureFixture).matchAll(evaluatorStartPattern)].length,1,'evaluator start pattern must match the actual declaration');
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
   if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')){
@@ -214,7 +216,8 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const firstStart=scanText.indexOf('function mixedProjectedScore(st,exp,actions=null){');
     const pruneEnd=scanText.indexOf(String.fromCharCode(10)+'function mixedPrune',firstStart);
     if(firstStart<0||pruneEnd<0)throw Error('resforecast function scope anchor');
-    const starts=[...scanText.slice(0,pruneEnd).matchAll(/function mixedProjectedScore\\(st,exp,actions=null\\)\\{/g)].map(m=>m.index);
+    const evaluatorStartPattern=/function mixedProjectedScore\(st,exp,actions=null\)\{/g;
+    const starts=[...scanText.slice(0,pruneEnd).matchAll(evaluatorStartPattern)].map(m=>m.index);
     if(starts.length<1)throw Error('resforecast evaluator count: 0');
     const initPattern=/^[ \t]*let bonus=0,used=0(?:,forecastBits=0n,forecastLevels=new Set\(\),forecastEntries=new Set\(\),forecastCategories=new Set\(\))?;[ \t]*$/gm;
     const initFixture="  let bonus=0,"+"used=0;\n  text.replace('let bonus=0,used=0;','let bonus=0,used=0;');";
