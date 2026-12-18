@@ -179,7 +179,7 @@ function patchWorker(text,mode){
   for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
   for(const {st} of selectedRescue){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
-    const expectedSelectionMode=mode.startsWith('phase5d-')?'score-diversity':'score-only';
+    const expectedSelectionMode=mode.startsWith('phase6-')?'full-pool-score-diversity':mode.startsWith('phase5d-')?'score-diversity':'score-only';
   if(!text.includes('selectionMode:'+JSON.stringify(expectedSelectionMode)))
     throw Error('phase rescue selectionMode must be emitted as a string literal');
   new vm.Script(text,{filename:'phase-rescue-generated-worker.js'});
