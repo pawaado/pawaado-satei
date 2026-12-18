@@ -735,7 +735,7 @@ async function main(){
       st.cases++;if(delta< -1e-8)st.lower++;else if(delta>1e-8)st.higher++;else st.sameScore++;
       if(sameResult)st.exact++;if(sameBuild)st.sameBuild++;st.worstLoss=Math.max(st.worstLoss,-delta);st.totalMs+=r.medianMs;st.baselineMs+=base.medianMs;
     }
-    if(s.id==='max-priest'||s.id==='max-priest-high-new'||s.id==='max-magic-warrior'){
+    if(s.id==='max-priest'||s.id==='max-priest-high-new'||s.id==='max-magic-warrior'||s.id==='random-priest-1'){
       // Separate diagnostic runs: no trace instrumentation in measured timings.
       const reference=await run('',s,'fixed7600',[]);
       assert.deepEqual(reference.result,base.result,'trace changed reference');
