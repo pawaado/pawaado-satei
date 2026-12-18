@@ -621,7 +621,7 @@ async function main(){
         const probe=await run('',s,mode,keys);
         assert.deepEqual(probe.result,rows[mode].result);
         const losses=probe.trace.stages.filter(st=>st.step<keys.length&&!st.targetRetained[st.step]).map(st=>{const targetRank=st.ranks?.find(r=>r.key===keys[st.step])||null;const sampler=probe.rescueSampleTraces.find(x=>x.step===st.step)||null;return {step:st.step,generated:st.targetGenerated[st.step],parentRetained:st.step===1||probe.trace.stages[st.step-2]?.targetRetained[st.step-1],targetRank,sampler:sampler?{inputStart:sampler.start,inputEnd:sampler.end,stride:sampler.stride,poolSize:sampler.poolSize,sampleCount:sampler.sampleCount,sampled:!!targetRank&&sampler.sampledRanks.includes(targetRank.rank),sampledRanks:sampler.sampledRanks}:null};});
-        comparisons[mode]={gap,losses,items:probe.result.items,cost:probe.result.cost};
+        comparisons[mode]={gap,losses,items:probe.result.items,cost:probe.result.cost,rescueDiagnostics:probe.rescueSampleTraces.map(x=>({step:x.step,limit:x.limit,start:x.start,end:x.end,stride:x.stride,poolSize:x.poolSize,sampleCount:x.sampleCount,selectedCount:x.selectedCount,selectionMode:x.selectionMode,targetDiagnostics:x.targetDiagnostics,selectedRanks:x.selectedRanks}))};
         console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,referenceMode:'fixed7600',best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
       }
       const winnerReference=best==='fixed7600'?reference:await run('',s,best,[]);
