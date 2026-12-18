@@ -175,7 +175,16 @@ function patchWorker(text,mode){
     const chosen=new Set(selectedRescue.map(x=>x.rank));
     for(const item of sampled){if(selectedRescue.length>=rescueSlots)break;if(!chosen.has(item.rank)){selectedRescue.push(item);chosen.add(item.rank);}}
   }
-  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,selectedCount:selectedRescue.length,selectionMode:${JSON.stringify(mode.startsWith('phase6-')?'full-pool-score-diversity':mode.startsWith('phase5d-')?'score-diversity':'score-only')},sampledRanks:sampled.map(x=>x.rank),selectedRanks:selectedRescue.map(x=>x.rank)});
+  const targetDiagnostics=[7837,7838].map(rank=>{
+    const item=sampled.find(x=>x.rank===rank);
+    if(!item)return {rank,present:false};
+    const signatureKey=signature(item.st);
+    return {rank,present:true,predicted:item.value,scoreRank:sampled.findIndex(x=>x.rank===rank)+1,
+      scoreCutoff:sampled[Math.max(0,Math.ceil(rescueSlots/2)-1)]?.value??null,
+      signatureAlreadySelected:selectedRescue.some(x=>x.rank!==rank&&signature(x.st)===signatureKey),
+      selected:selectedRescue.some(x=>x.rank===rank)};
+  });
+  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,selectedCount:selectedRescue.length,selectionMode:${JSON.stringify(mode.startsWith('phase6-')?'full-pool-score-diversity':mode.startsWith('phase5d-')?'score-diversity':'score-only')},targetDiagnostics,sampledRanks:sampled.map(x=>x.rank),selectedRanks:selectedRescue.map(x=>x.rank)});
   for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
   for(const {st} of selectedRescue){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
