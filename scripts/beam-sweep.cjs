@@ -130,7 +130,7 @@ const evaluatorSignatureFixture='function mixedProjectedScore(st,exp,actions=nul
 assert.equal([...maskJavaScriptNonCode(evaluatorSignatureFixture).matchAll(evaluatorStartPattern)].length,1,'evaluator start pattern must match the actual declaration');
 function patchWorker(text,mode){
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
-  if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')){
+  if(mode.startsWith('phase4-')||mode.startsWith('phase5-')||mode.startsWith('phase5d-')||mode.startsWith('phase6-')){
     const count=Number(mode.split('-').at(-1));
     text=patchWorker(text,mode.startsWith('phase5d-')?mode.slice(8):mode.slice(7));
     replace(`  const reserve=Math.min(Math.floor(limit*0.1),${count});
@@ -150,7 +150,7 @@ function patchWorker(text,mode){
   // Four deterministic phase offsets cover more ranks, including the >7600 tail,
   // while retaining the same 100 rescue slots and the same 3800-state beam.
   const stride=Math.max(1,Math.ceil(pool.length/(${count}*2)));
-  const phaseOffsets=${(mode.startsWith('phase5-')||mode.startsWith('phase5d-')) ? '[0,Math.floor(stride/5),Math.round(2*stride/5),Math.round(3*stride/5),Math.round(4*stride/5)]' : '[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)]'};
+  const phaseOffsets=${mode.startsWith('phase6-') ? '[...Array(stride).keys()]' : (mode.startsWith('phase5-')||mode.startsWith('phase5d-')) ? '[0,Math.floor(stride/5),Math.round(2*stride/5),Math.round(3*stride/5),Math.round(4*stride/5)]' : '[0,Math.floor(stride/4),Math.floor(stride/2),Math.floor(3*stride/4)]'};
   const sampledByKey=new Map();
   for(const offset of phaseOffsets){
     for(let i=offset;i<pool.length;i+=stride){
@@ -161,7 +161,7 @@ function patchWorker(text,mode){
   const sampled=[...sampledByKey.values()].sort((a,b)=>b.value-a.value||a.rank-b.rank);
   const rescueSlots=Math.max(0,limit-start);
   let selectedRescue=sampled;
-  if(${mode.startsWith('phase5d-')}){
+  if(${mode.startsWith('phase5d-')||mode.startsWith('phase6-')}){
     const scoreSlots=Math.ceil(rescueSlots/2);
     selectedRescue=sampled.slice(0,scoreSlots);
     const signature=st=>[String(st.bits||0n),String(st.candidateBits||0n),Object.entries(st.candidateLevels||{}).sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>k+':'+v).join(','),(st.cost||[]).map(v=>Math.floor(v/100)).join(',')].join('|');
@@ -175,7 +175,7 @@ function patchWorker(text,mode){
     const chosen=new Set(selectedRescue.map(x=>x.rank));
     for(const item of sampled){if(selectedRescue.length>=rescueSlots)break;if(!chosen.has(item.rank)){selectedRescue.push(item);chosen.add(item.rank);}}
   }
-  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,selectedCount:selectedRescue.length,selectionMode:${JSON.stringify(mode.startsWith('phase5d-')?'score-diversity':'score-only')},sampledRanks:sampled.map(x=>x.rank),selectedRanks:selectedRescue.map(x=>x.rank)});
+  (globalThis.__beamRescueSampleTraces??=[]).push({step:globalThis.__beamRescueTraceStep??null,limit,start,end,stride,phaseOffsets,poolSize:pool.length,sampleCount:sampled.length,selectedCount:selectedRescue.length,selectionMode:${JSON.stringify(mode.startsWith('phase6-')?'full-pool-score-diversity':mode.startsWith('phase5d-')?'score-diversity':'score-only')},sampledRanks:sampled.map(x=>x.rank),selectedRanks:selectedRescue.map(x=>x.rank)});
   for(let i=0;i<start&&i<arr.length;i++)out.set(mixedStateKey(arr[i]),arr[i]);
   for(const {st} of selectedRescue){if(out.size>=limit)break;out.set(mixedStateKey(st),st);}
   for(let i=0;i<arr.length&&out.size<limit;i++){`);
@@ -596,7 +596,8 @@ async function main(){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const phaseBoth='phase4-resforecast-singlehp-'+G;
-      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth,'conflict-phase5-resforecast-singlehp-'+G,'conflict-phase5d-resforecast-singlehp-'+G];
+      const priestDiagnostics=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new'].includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G]:[];
+      const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth,'conflict-phase5-resforecast-singlehp-'+G,'conflict-phase5d-resforecast-singlehp-'+G,...priestDiagnostics];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
       const best=modes.reduce((a,b)=>rows[a].result.score>=rows[b].result.score?a:b);
