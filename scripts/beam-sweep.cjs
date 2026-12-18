@@ -106,6 +106,7 @@ function maskJavaScriptNonCode(source){
   }
   return out.join('');
 }
+const evaluatorStartPattern=/function mixedProjectedScore\(st,exp,actions=null\)\{/g;
 const maskFixture='const template = \`function mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n}\`;\n// function mixedProjectedScore(st,exp,actions=null){ let bonus=0,used=0; }\nfunction mixedProjectedScore(st,exp,actions=null){\nlet bonus=0,used=0;\n';
 const maskedFixture=maskJavaScriptNonCode(maskFixture);
 assert.equal(maskedFixture.length,maskFixture.length,'masking must preserve source offsets');
@@ -216,7 +217,6 @@ function mixedProjectedScore(st,exp,actions=null){`);
     const firstStart=scanText.indexOf('function mixedProjectedScore(st,exp,actions=null){');
     const pruneEnd=scanText.indexOf(String.fromCharCode(10)+'function mixedPrune',firstStart);
     if(firstStart<0||pruneEnd<0)throw Error('resforecast function scope anchor');
-    const evaluatorStartPattern=/function mixedProjectedScore\(st,exp,actions=null\)\{/g;
     const starts=[...scanText.slice(0,pruneEnd).matchAll(evaluatorStartPattern)].map(m=>m.index);
     if(starts.length<1)throw Error('resforecast evaluator count: 0');
     const initPattern=/^[ \t]*let bonus=0,used=0(?:,forecastBits=0n,forecastLevels=new Set\(\),forecastEntries=new Set\(\),forecastCategories=new Set\(\))?;[ \t]*$/gm;
