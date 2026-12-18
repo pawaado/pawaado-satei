@@ -190,7 +190,8 @@ function patchWorker(text,mode){
     text=patchWorker(text,mode.slice(prefix.length+1));
     // Stateful resforecast regenerates legal actions after every projected pick.
     // Its builders already enforce exclusion; the legacy stale-list wrapper has no anchors.
-    if(prefix==='conflict'&&mode.slice(prefix.length+1).startsWith('resforecast-'))return text;
+    // Any stateful resforecast mode (including phase4/phase5 wrappers) already regenerates legal candidates and enforces exclusion. Never apply the legacy stale-list conflict patch on top of it.
+    if(prefix==='conflict'&&mode.split('-').includes('resforecast'))return text;
     if(prefix==='conflict'){
       replace('  let bonus=0,used=0,forecastBits=0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();',
         '  let bonus=0,used=0,forecastBits=st.bits||0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();');
