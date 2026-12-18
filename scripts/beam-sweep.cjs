@@ -188,11 +188,14 @@ function patchWorker(text,mode){
   if(mode.startsWith('conflict-')||mode.startsWith('wide-')){
     const prefix=mode.split('-')[0];
     text=patchWorker(text,mode.slice(prefix.length+1));
+    // Stateful resforecast regenerates legal actions after every projected pick.
+    // Its builders already enforce exclusion; the legacy stale-list wrapper has no anchors.
+    if(prefix==='conflict'&&mode.slice(prefix.length+1).startsWith('resforecast-'))return text;
     if(prefix==='conflict'){
       replace('  let bonus=0,used=0,forecastBits=0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();',
         '  let bonus=0,used=0,forecastBits=st.bits||0n,forecastLevels=new Set(),forecastEntries=new Set(),forecastCategories=new Set();');
       replace('    if((bits&forecastBits)!==0n||levels.some(n=>forecastLevels.has(n))||(entry!=null&&forecastEntries.has(entry))||(cat&&forecastCategories.has(cat)))continue;',
-        '    const blocked=op.conflictBits??conflictBitsFor(bits);\n    if((blocked&forecastBits)!==0n||levels.some(n=>forecastLevels.has(n))||(entry!=null&&forecastEntries.has(entry))||(cat&&forecastCategories.has(cat)))continue;');
+        '    const blocked=op.conflictBits??conflictBitsFor(bits);\\n    if((blocked&forecastBits)!==0n||levels.some(n=>forecastLevels.has(n))||(entry!=null&&forecastEntries.has(entry))||(cat&&forecastCategories.has(cat)))continue;');
     }    if(prefix==='wide'){
       replace('const selected=actions.slice(0,experimentalBranch(st,exp));','const selected=actions.slice(0,experimentalBranch(st,exp)+3);');
     }
