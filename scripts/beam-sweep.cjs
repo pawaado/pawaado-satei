@@ -210,7 +210,7 @@ function mixedProjectedScore(st,exp,actions=null){
   }
   const sampled=[...sampledByKey.values()].sort((a,b)=>b.value-a.value||a.rank-b.rank);
   const rescueSlots=Math.max(0,limit-start);
-  const signature=st=>[String(st.bits||0n),String(st.candidateBits||0n),Object.entries(st.candidateLevels||{}).sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>k+':'+v).join(','),(st.cost||[]).map(v=>Math.floor(v)).join(',')].join('|');
+  const signature=st=>[String(st.bits||0n),String(st.candidateBits||0n),Object.entries(st.candidateLevels||{}).sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>k+':'+v).join(','),(st.levels||[]).map(v=>Math.floor(v)).join(','),(st.cost||[]).map(v=>Math.floor(v)).join(',')].join('|');
   let selectedRescue=sampled;
   if(${mode.startsWith('phase5d-')||mode.startsWith('phase6-')}){
     const scoreSlots=Math.ceil(rescueSlots/2);
