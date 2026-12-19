@@ -129,6 +129,35 @@ assert.equal([...maskedFixture.matchAll(/function mixedProjectedScore\(st,exp,ac
 const evaluatorSignatureFixture='function mixedProjectedScore(st,exp,actions=null){';
 assert.equal([...maskJavaScriptNonCode(evaluatorSignatureFixture).matchAll(evaluatorStartPattern)].length,1,'evaluator start pattern must match the actual declaration');
 function patchWorker(text,mode){
+  if(mode.startsWith('multi2-')||mode.startsWith('multi4-')){
+    const width=Number(mode.slice(5,6));
+    if(![2,4].includes(width))throw Error('unsupported multi-start width');
+    text=patchWorker(text,mode.slice(6));
+    const nl=String.fromCharCode(10);
+    const at=nl+'function mixedPrune(states,limit,exp){';
+    if(text.split(at).length!==2)throw Error('multi-start insertion anchor');
+    const wrapper=String.raw`
+const __singleMixedProjectedScore=mixedProjectedScore;
+function mixedProjectedScore(st,exp,actions=null){
+  const pool=(actions||mixedCandidateActions(st,exp)).filter(op=>
+    !op.hpPriorityPenalty&&Number(op.gain)>0&&
+    op.cost.every((n,i)=>st.cost[i]+n<=exp[i])
+  ).slice(0,${width});
+  if(pool.length<2)return __singleMixedProjectedScore(st,exp,actions);
+  let best=__singleMixedProjectedScore(st,exp,actions);
+  for(const op of pool){
+    const child=mixedApplyAction(st,op);
+    if(child===st)continue;
+    const value=__singleMixedProjectedScore(child,exp);
+    if(value>best)best=value;
+  }
+  return best;
+}
+`;
+    text=text.replace(at,nl+wrapper+'function mixedPrune(states,limit,exp){');
+    new vm.Script(text,{filename:'multi-start-generated-worker.js'});
+    return text;
+  }
   function replace(a,b){if(text.split(a).length!==2)throw Error('anchor mismatch: '+a);text=text.replace(a,b);}
   // Isolate a longer forecast horizon to test whether the 10-action rollout
   // truncates the known incumbent continuation. Only the copied precise evaluator
@@ -624,7 +653,7 @@ async function main(){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const phaseBoth='phase4-resforecast-singlehp-'+G;
-      const priestDiagnostics=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new'].includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G,'h15-conflict-phase6-resforecast-singlehp-'+G,'h20-conflict-phase6-resforecast-singlehp-'+G]:[];
+      const priestDiagnostics=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new'].includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G,'h15-conflict-phase6-resforecast-singlehp-'+G,'h20-conflict-phase6-resforecast-singlehp-'+G,'multi2-conflict-phase6-resforecast-singlehp-'+G,'multi4-conflict-phase6-resforecast-singlehp-'+G]:[];
       const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth,'conflict-phase5-resforecast-singlehp-'+G,'conflict-phase5d-resforecast-singlehp-'+G,...priestDiagnostics];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
@@ -634,7 +663,7 @@ async function main(){
       assert.deepEqual(reference.result,rows.fixed7600.result,'fixed7600 reference replay changed result');
       const keys=reference.trace.path.map(st=>st.key);
       const comparisons={};
-      for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-')||m.startsWith('conflict-phase5-')||m.startsWith('conflict-phase5d-')||(m.startsWith('h15-')||m.startsWith('h20-')))){
+      for(const mode of modes.filter(m=>m==='factor-4'||m.startsWith('conflict-')||m.startsWith('wide-conflict-')||m.startsWith('conflict-phase5-')||m.startsWith('conflict-phase5d-')||(m.startsWith('h15-')||m.startsWith('h20-')||m.startsWith('multi2-')||m.startsWith('multi4-')))){
         const gap=rows.fixed7600.result.score-rows[mode].result.score;
         if(gap<1e-7)continue;
         const probe=await run('',s,mode,keys);
