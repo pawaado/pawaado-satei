@@ -136,8 +136,10 @@ function patchWorker(text,mode){
     const nl=String.fromCharCode(10);
     const at=nl+'function mixedPrune(states,limit,exp){';
     if(text.split(at).length!==2)throw Error('multi-start insertion anchor');
+    const originalSignature='function mixedProjectedScore(st,exp,actions=null){';
+    if(text.split(originalSignature).length!==2)throw Error('original evaluator signature anchor');
+    text=text.replace(originalSignature,'function __singleMixedProjectedScore(st,exp,actions=null){');
     const wrapper=String.raw`
-const __singleMixedProjectedScore=mixedProjectedScore;
 function mixedProjectedScore(st,exp,actions=null){
   const pool=(actions||mixedCandidateActions(st,exp)).filter(op=>
     !op.hpPriorityPenalty&&Number(op.gain)>0&&
