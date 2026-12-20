@@ -36,7 +36,7 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
   winner-trace:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
