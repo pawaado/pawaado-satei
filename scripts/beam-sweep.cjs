@@ -674,7 +674,16 @@ async function main(){
         comparisons[mode]={gap,losses,items:probe.result.items,cost:probe.result.cost,rescueDiagnostics:probe.rescueSampleTraces.map(x=>({step:x.step,limit:x.limit,start:x.start,end:x.end,stride:x.stride,poolSize:x.poolSize,sampleCount:x.sampleCount,selectedCount:x.selectedCount,selectionMode:x.selectionMode,targetDiagnostics:x.targetDiagnostics,selectedRanks:x.selectedRanks}))};
         console.log('MAX_ROUTE_DIFF '+JSON.stringify({id:s.id,referenceMode:'fixed7600',best,mode,...comparisons[mode],reference:reference.trace.path,referenceItems:reference.result.items,referenceCost:reference.result.cost}));
       }
-      const winnerReference=best==='fixed7600'?reference:await run('',s,best,[]);
+      let winnerReference=best==='fixed7600'?reference:await run('',s,best,[]);
+      // Optional second-pass replay: first discover the winner path, then target
+      // every key so generated/retained ranks are populated. This is opt-in because
+      // replaying a costly winner adds one full run.
+      if(process.env.BEAM_TRACE_WINNER&&best!=='fixed7600'){
+        const winnerKeys=winnerReference.trace.path.map(st=>st.key);
+        const replay=await run('',s,best,winnerKeys);
+        assert.deepEqual(replay.result,rows[best].result,'winner trace replay changed result');
+        winnerReference=replay;
+      }
       fs.writeFileSync(path.join(root,'beam-sweep-result.json'),JSON.stringify({rows,best,referenceMode:'fixed7600',reference,winnerReference,comparisons},null,2));
       return;
     }
