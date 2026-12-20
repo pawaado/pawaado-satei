@@ -35,6 +35,35 @@ jobs:
           path: beam-sweep-result.json
           retention-days: 90
           if-no-files-found: warn
+  winner-trace:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        case: [random-priest-1, gap-priest-life-80, gap-priest-life-90, gap-priest-life-100, max-priest, max-priest-high-new]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/beam-sweep.cjs
+        env:
+          BEAM_CASE_ID: ${{ matrix.case }}
+          BEAM_CAUSE: 'yes'
+          BEAM_TRACE_WINNER: 'yes'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beam-winner-trace-${{ matrix.case }}
+          path: beam-sweep-result.json
+          retention-days: 90
+          if-no-files-found: warn
   random-priest-long:
     runs-on: ubuntu-latest
     timeout-minutes: 90
