@@ -567,7 +567,7 @@ function mixedLevelsKey(levels){
 
 function mixedStateKey(st){
   if(st._mixedStateKey!==undefined&&st._mixedStateKey!==null) return st._mixedStateKey;
-  const candidateKey=workerSkillCandidates.length?'|c'+(st.candidateBits||0n).toString(36)+'|v'+Object.entries(st.candidateLevels||{}).map(([k,v])=>k+':'+v).join('.'):'|c0|v';
+  const candidateKey=workerSkillCandidates.length?'|c'+(st.candidateBits||0n).toString(36)+'|v'+Object.entries(st.candidateLevels||{}).sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>k+':'+v).join('.'):'|c0|v';
   const value=key(st.cost)+'|'+mixedLevelsKey(st.levels)+'|'+bitsKey(st.bits??EMPTY_BITS)+'|d'+(st.dualLevel==null?'':Number(st.dualLevel).toString(36))+candidateKey;
   st._mixedStateKey=value;
   return value;
