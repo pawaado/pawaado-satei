@@ -274,3 +274,22 @@ test('option row spacing matches unacquired skill candidate menu across the four
  assert(html.includes('style.css?v=20261123-compact-choice-rows-1'),'changed stylesheet must bust Safari cache');
  assert(css.includes('.custom-condition-select .custom-select-button{height:52px;min-height:52px'),'do not resize the selection control');
 });
+
+
+test('mixed state identity canonicalizes candidate level order and preserves dual progression',()=>{
+ const c=worker();
+ const p=payload(c,'オーブストライカー','水属性',[{name:'ラピッドスクリュー',level:2,minLevel:1,hint:1}]);
+ c.__applyWorkerPayload(p);
+ const result=vm.runInContext(`(()=>{
+  const base={cost:[1,2,3,4,5],levels:[50,50,50,50,50,50],bits:0n,candidateBits:1n,dualLevel:1};
+  const a={...base,candidateLevels:{'2':1,'7':2}};
+  const b={...base,candidateLevels:{'7':2,'2':1}};
+  const c={...base,candidateLevels:{'2':1,'7':2},dualLevel:2};
+  return {a:mixedStateKey(a),b:mixedStateKey(b),c:mixedStateKey(c)};
+ })()`,c);
+ assert.equal(result.a,result.b,'insertion-order permutations must identify the same logical state');
+ assert.notEqual(result.a,result.c,'dual progression must remain part of state identity');
+ const sweep=read('scripts/beam-sweep.cjs');
+ assert.match(sweep,/const signature=st=>\[String\(st\.bits\|\|0n\),String\(st\.candidateBits\|\|0n\),String\(st\.dualLevel\?\?''\)/,
+  'diversity selector must distinguish dualLevel');
+});
