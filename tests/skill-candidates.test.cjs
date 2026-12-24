@@ -282,8 +282,8 @@ test('mixed state identity canonicalizes candidate level order and preserves dua
  c.__applyWorkerPayload(p);
  const result=vm.runInContext(`(()=>{
   const base={cost:[1,2,3,4,5],levels:[50,50,50,50,50,50],bits:0n,candidateBits:1n,dualLevel:1};
-  const a={...base,candidateLevels:{'2':1,'7':2}};
-  const b={...base,candidateLevels:{'7':2,'2':1}};
+  const a={...base,candidateLevels:{'skill-a':1,'skill-b':2}};
+  const b={...base,candidateLevels:{'skill-b':2,'skill-a':1}};
   const c={...base,candidateLevels:{'2':1,'7':2},dualLevel:2};
   return {a:mixedStateKey(a),b:mixedStateKey(b),c:mixedStateKey(c)};
  })()`,c);
