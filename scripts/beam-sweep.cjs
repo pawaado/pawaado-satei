@@ -655,7 +655,8 @@ async function main(){
     if(process.env.BEAM_CAUSE){
       const G='lean-rescue-100',both='resforecast-singlehp-'+G;
       const phaseBoth='phase4-resforecast-singlehp-'+G;
-      const priestDiagnostics=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new'].includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G,'h15-conflict-phase6-resforecast-singlehp-'+G,'h20-conflict-phase6-resforecast-singlehp-'+G,'multi2-conflict-phase6-resforecast-singlehp-'+G,'multi4-conflict-phase6-resforecast-singlehp-'+G]:[];
+      const multiStartCases=['random-priest-1','gap-priest-life-80','gap-priest-life-90','gap-priest-life-100','max-priest','max-priest-high-new','max','max-bow','max-magic-warrior','max-swordsman','max-heavy','max-mage','max-dual','skew','candidate','heavy','priest-hp','bow','mage','dual'];
+      const priestDiagnostics=multiStartCases.includes(s.id)?['conflict-phase6-resforecast-singlehp-'+G,'wide-conflict-phase6-resforecast-singlehp-'+G,'h15-conflict-phase6-resforecast-singlehp-'+G,'h20-conflict-phase6-resforecast-singlehp-'+G,'multi2-conflict-phase6-resforecast-singlehp-'+G,'multi4-conflict-phase6-resforecast-singlehp-'+G]:[];
       const modes=['fixed7600','factor-4',G,'conflict-'+both,'wide-conflict-'+both,'conflict-'+phaseBoth,'wide-conflict-'+phaseBoth,'conflict-phase5-resforecast-singlehp-'+G,'conflict-phase5d-resforecast-singlehp-'+G,...priestDiagnostics];
       const rows={};
       for(const mode of modes){const r=await run('',s,mode);rows[mode]=r;console.log('CAUSE_RESULT '+JSON.stringify({id:s.id,mode,score:r.result.score,ms:r.ms,cost:r.result.cost,rescueSampleTrace:r.rescueSampleTrace}));}
