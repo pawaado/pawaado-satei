@@ -12,7 +12,7 @@
   };
 
   (async()=>{
-    const response=await fetch('./pawaado_worker.js?v=20261214-gaia-impulse-2',{cache:'default'});
+    const response=await fetch('./pawaado_worker.js?v=20261229-titan-breaker-fire-breath-1',{cache:'default'});
     if(!response.ok) throw new Error(`計算Workerの読み込みに失敗しました (${response.status})`);
     let source=await response.text();
 
