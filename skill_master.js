@@ -11,7 +11,7 @@
  * ※ HP依存スキルの固定査定はnull（別途HPで計算）。
  */
 window.PAWAADO_DATA.skillRankings = {
-  "version": "20261211-party-skill-1",
+  "version": "20261229-titan-breaker-fire-breath-1",
   "description": "元画像・過去会話から統合されたスキルマスターを基に作成。レベル別費用は表示コツ時点の値。",
   "skills": [
     // 一点再生: 僧侶実測、他ジョブは単体攻撃倍率1%=45・回復査定0から算出。
@@ -14068,6 +14068,38 @@ window.PAWAADO_DATA.skillRankings = {
       "resistance": false,
       "upper": null
     }
+    ,
+    {
+      "name": "タイタンズブレイカー",
+      "category": "アクションスキル",
+      "kind": "固有",
+      "jobs": ["重戦士"],
+      "attribute": "火",
+      "levels": [
+        {"lv":1,"cost":[51,102,0,0,61],"tip":1,"condition":"耐久力40以上","scores":{"重戦士":[1125,1125]}},
+        {"lv":2,"cost":[62,123,0,0,74],"tip":1,"condition":"耐久力60以上","scores":{"重戦士":[675,1800]}}
+      ],
+      "hp": false,
+      "resistance": false,
+      "upper": null
+    },
+    {
+      "name": "ファイアーブレス",
+      "category": "パーティスキル",
+      "kind": "パーティ",
+      "jobs": ["剣士","弓使い","重戦士","魔法使い","僧侶","魔闘士","双剣士"],
+      "attribute": "火",
+      "noAbilityLevel": true,
+      "levels": [
+        {"lv":1,"cost":[195,0,195,130,130],"tip":1,"condition":"","scores":{
+          "剣士":[1200,1200],"弓使い":[1200,1200],"重戦士":[1200,1200],"魔法使い":[1200,1200],
+          "僧侶":[1200,1200],"魔闘士":[1200,1200],"双剣士":[1200,1200]
+        }}
+      ],
+      "hp": false,
+      "resistance": false,
+      "upper": null
+    }
   ]
 };
 
@@ -14270,6 +14302,8 @@ window.PAWAADO_DATA.skillRankings.readings={
   "清流の加護": "せいりゅうのかご",
   "炎の盾": "ほのおのたて",
   "風の盾": "かぜのたて",
+  "タイタンズブレイカー": "タイタンズブレイカー",
+  "ファイアーブレス": "ファイアーブレス",
   "強靭の威光": "きょうじんのいこう",
   "炎魔連撃": "えんまれんげき",
   "火脚連撃": "かきゃくれんげき",
